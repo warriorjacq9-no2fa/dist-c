@@ -74,9 +74,14 @@ struct ast* ast_new() {
 void ast_free(struct ast* ast) {
     if(ast == NULL) return;
     switch(ast->type) {
-        case AST_NUMBER: break;
+        case AST_CHR:
+        case AST_NUMBER:
+            break;
         case AST_IDENT:
             free(ast->ident.value);
+            break;
+        case AST_STR:
+            free(ast->str.value);
             break;
         case AST_UNARY:
             ast_free(ast->unary.next);
@@ -108,6 +113,12 @@ void _ast_print(struct ast* ast, int indent) {
             break;
         case AST_IDENT:
             printf("%s", ast->ident.value);
+            break;
+        case AST_STR:
+            printf("$\"%s\"", ast->str.value);
+            break;
+        case AST_CHR:
+            printf("$'%c'", ast->chr.value);
             break;
         case AST_UNARY:
             if(ast->unary.op >= 0 && ast->unary.op < _OP_ENDOFLIST)

@@ -29,7 +29,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    char* data = malloc(size);
+    char* data = malloc(size + 1);
 
     if(fread(data, 1, size, fp) != size) {
         perror("Read failed");
@@ -37,6 +37,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     fclose(fp);
+
+    data[size] = '\0';
 
     lex_init(data);
     struct ast* ast = program();

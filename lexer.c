@@ -10,6 +10,8 @@ static size_t line, pos;
 static char* data;
 static size_t data_sz;
 static size_t peek_pos;
+static char* string_val;
+static char char_val;
 static int num_val;
 static char* ident_val;
 
@@ -160,6 +162,30 @@ top:
         }
         return TOK_EQUALS;
     }
+    if(c == '"') {
+        char buf[2048];
+        size_t i = 0;
+        while(*pos < data_sz && data[*pos] != '"') {
+            buf[i++] = data[(*pos)++];
+        }
+        if(*pos < data_sz && data[*pos] == '"') {
+            buf[i] = '\0';
+            string_val = strdup(buf);
+            (*pos)++;
+            return TOK_STR;
+        }
+        error("Invalid expression");
+    }
+    if(c == '\'') {
+        if(*pos < data_sz) {
+            char_val = data[(*pos)++];
+            if(*pos < data_sz && data[*pos] == '\'') {
+                (*pos)++;
+                return TOK_CHR;
+            }
+        }
+        error("Invalid expression");
+    }
     if(isdigit(c)) {
         char tok[128];
         size_t i = 0;
@@ -201,6 +227,14 @@ top:
     error("Unkown token");
 }
 
+char* lex_get_string() {
+    return string_val;
+}
+
+char lex_get_char() {
+    return char_val;
+}
+
 int lex_get_number() {
     return num_val;
 }
@@ -223,8 +257,8 @@ size_t get_line(size_t pos) {
 }
 
 void lex_init(char* d) {
-    data = d;
-    data_sz = strlen(d);
+    data = strdup(d);
+    data_sz = strlen(data);
     pos = 0;
     line = 1;
 }

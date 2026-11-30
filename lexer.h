@@ -63,6 +63,8 @@ enum token {
     TOK_EQUALS,
     TOK_EQUALTO,
 
+    TOK_STR,
+    TOK_CHR,
     TOK_NUMBER,
 
     TOK_BREAK,
@@ -90,6 +92,8 @@ enum token lex_peek();
 size_t lex_get_pos();
 void lex_set_pos(size_t p);
 
+char* lex_get_string();
+char lex_get_char();
 int lex_get_number();
 char* lex_get_ident();
 

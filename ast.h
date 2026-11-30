@@ -105,6 +105,8 @@ struct ast {
     union {
         struct { int value; } number;
         struct { char* value; } ident;
+        struct { char* value; } str;
+        struct { char value; } chr;
         struct { enum op op; struct ast* next; } unary;
         struct { enum op op; struct ast* left; struct ast* right; } binary;
         struct { enum op op; struct ast* left; struct ast* center; struct ast* right; } ternary;
@@ -113,6 +115,8 @@ struct ast {
     enum ast_type {
         AST_NUMBER,
         AST_IDENT,
+        AST_STR,
+        AST_CHR,
         AST_UNARY,
         AST_BINARY,
         AST_TERNARY,

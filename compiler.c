@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include "dict.h"
 
-#define BUFFER_SZ 1024
+#define BUFFER_SZ 1048576
 
 enum value {
     VAL_NONE,
@@ -38,13 +38,12 @@ void emit(char* s) {
 /* Returns dict with keys as identifiers and values as struct scoped_type* */
 struct dict* get_idents(struct ast* ast) {
     /* Push on entering new scope */
-    static struct ast* stack[128];
-    static size_t sp = 128;
+    static struct ast* stack[128] = {0};
+    static size_t sp = 127;
     struct dict* dict = dict_new(0);
     if(ast == NULL || ast->type == AST_NUMBER || ast->type == AST_IDENT)
         return dict;
     bool is_scope = false;
-    if(ast->type == AST_NUMBER || ast->type == AST_IDENT) goto _default;
     switch(ast->unary.op) {
         case OP_ARG:
         case OP_VAR_PROTO: {
@@ -71,12 +70,11 @@ struct dict* get_idents(struct ast* ast) {
             dict->v->sz = 1;
 
             struct scoped_type* t = malloc(sizeof(struct scoped_type));
-            char* type = strdup(id->binary.left->unary.next->ident.value);
-            size_t sz = strlen(type) + 5;
-            type = realloc(type, sz);
-            memmove(&type[2], type, sz - 2);
-            type[0] = 'f',
-            type[1] = ':';
+
+            char* original = id->binary.left->unary.next->ident.value;
+            size_t len = strlen(original);
+            char* type = malloc(len + 3);
+            snprintf(type, len + 3, "f:%s", original);
 
             t->scope_top = stack[sp];
             t->type = type;
@@ -98,7 +96,7 @@ struct dict* get_idents(struct ast* ast) {
         case OP_PROGRAM:
             is_scope = true;
             [[fallthrough]];
-        default: _default:
+        default:
             if(is_scope) stack[--sp] = ast;
             switch(ast->type) {
                 case AST_UNARY: {
@@ -169,6 +167,16 @@ enum value do_compile(struct ast* ast) {
                 );
                 c_error(ast, buf);
             }
+        }
+        case AST_CHR: {
+            char buf[256];
+            snprintf(buf, 256, "    mov rax, %d\n", (unsigned int)ast->chr.value);
+            emit(buf);
+            return VAL_LITERAL;
+        }
+        case AST_STR: {
+            // TODO: strings
+            break;
         }
         default:
             switch(ast->unary.op) {
@@ -832,8 +840,6 @@ enum value do_compile(struct ast* ast) {
                     emit(buf);
                     break;
                 }
-                case OP_DEFAULT:
-                case OP_CASE:
                 case OP_SWITCH: {
                     enum value v = do_compile(ast->binary.left);
                     switch(v) {
@@ -882,9 +888,8 @@ enum value do_compile(struct ast* ast) {
                                 break;
                         }
                     }
-
+                    break;
                 }
-                case OP_SWITCH_BODY:
                 case OP_RETURN: {
                     enum value v = do_compile(ast->unary.next);
                     if(v == VAL_PTR) emit("    mov rax, [rax]\n");
@@ -978,16 +983,25 @@ enum value do_compile(struct ast* ast) {
                         emit("mov rbp, rsp\n");
                         struct ast* args = ast->ternary.center;
                         for(size_t i = 0; i < args->list.sz; i++) {
-                            snprintf(buf, 256, 
-                                "[rbp + %lu]",
-                                i * 8 + 16
-                            );
                             struct scoped_type* t = dict_get(
                                 vars, 
-                                args->list.list[i]->binary.right->ident.value
+                                args->list.list[i]->ternary.center->ident.value
                             );
-                            t->replacement = strdup(buf);
-                            t->replacement_type = VAL_LITERAL;
+                            if(args->list.list[i]->ternary.right->number.value) {
+                                snprintf(buf, 256, 
+                                    "rbp + %lu",
+                                    i * 8 + 16
+                                );
+                                t->replacement = strdup(buf);
+                                t->replacement_type = VAL_PTR;
+                            } else {
+                                snprintf(buf, 256, 
+                                    "[rbp + %lu]",
+                                    i * 8 + 16
+                                );
+                                t->replacement = strdup(buf);
+                                t->replacement_type = VAL_LITERAL;
+                            }
                         }
                         for(size_t i = 0; i < body->list.sz; i++)
                             do_compile(body->list.list[i]);
@@ -1052,5 +1066,15 @@ void compile(struct ast* ast) {
     }
     printf("}\n");
     do_compile(ast);
+    fprintf(stderr, "\
+section .text\
+global _start\
+_start:\
+    call main\
+    mov rdi, rax\
+    mov rax, 60\
+    syscall\
+\
+");
     fprintf(stderr, "%s", buffer);
 }

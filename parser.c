@@ -26,6 +26,26 @@ bool expect(enum token t) {
     error(msg);
 }
 
+struct ast* string() {
+    if(accept(TOK_STR)) {
+        struct ast* ast = ast_new();
+        ast->type = AST_STR;
+        ast->str.value = lex_get_string();
+        return ast;
+    }
+    return NULL;
+}
+
+struct ast* character() {
+    if(accept(TOK_CHR)) {
+        struct ast* ast = ast_new();
+        ast->type = AST_CHR;
+        ast->chr.value = lex_get_char();
+        return ast;
+    }
+    return NULL;
+}
+
 struct ast* number() {
     if(accept(TOK_NUMBER)) {
         struct ast* ast = ast_new();
@@ -73,6 +93,8 @@ struct ast* expr_0() {
     struct ast* ast;
     if((ast = ident())) return ast;
     if((ast = number())) return ast;
+    if((ast = character())) return ast;
+    if((ast = string())) return ast;
     if(accept(TOK_LPAREN)) {
         struct ast* ast = expr();
         expect(TOK_RPAREN);
@@ -1105,12 +1127,23 @@ struct ast* arg() {
     if(t == NULL) return NULL;
     struct ast* id = ident();
     if(id == NULL) error("Expected identifier");
+
+    int array = 0;
+    if(accept(TOK_LBRACKET)) {
+        expect(TOK_RBRACKET);
+        array = 1;
+    }
     
     struct ast* new = ast_new();
-    new->type = AST_BINARY;
-    new->binary.op = OP_ARG;
-    new->binary.left = t;
-    new->binary.right = id;
+    new->type = AST_TERNARY;
+    new->ternary.op = OP_ARG;
+    new->ternary.left = t;
+    new->ternary.center = id;
+
+    struct ast* right = ast_new();
+    right->type = AST_NUMBER;
+    right->number.value = array;
+    new->ternary.right = right;
 
     return new;
 }
@@ -1203,6 +1236,8 @@ struct ast* decl() {
             body->binary.right = val;
             new->binary.right = body;
         }
+        expect(TOK_SEMICOLON);
+
         return new;
     }
     return NULL;

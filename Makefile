@@ -1,8 +1,12 @@
 CC = gcc
-CFLAGS = -O2 -Wall -Werror -g
+CFLAGS = -O0 -Wall -Wextra -g# \
+    -fsanitize=address,undefined \
+    -fno-omit-frame-pointer
 
 LD = $(CC)
-LDFLAGS = -O2
+LDFLAGS = -O2# \
+    -fsanitize=address,undefined \
+    -fno-omit-frame-pointer
 LIBS = 
 
 OBJS = \
