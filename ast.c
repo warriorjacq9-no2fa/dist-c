@@ -66,8 +66,7 @@ const char* const op_strings[] = {
 };
 
 struct ast* ast_new() {
-    struct ast* ast = malloc(sizeof(struct ast));
-    memset(ast, 0, sizeof(struct ast));
+    struct ast* ast = calloc(1, sizeof(struct ast));
     return ast;
 }
 
