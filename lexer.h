@@ -91,6 +91,8 @@ enum token lex_consume();
 enum token lex_peek();
 size_t lex_get_pos();
 void lex_set_pos(size_t p);
+size_t lex_get_line();
+size_t lex_get_col();
 
 char* lex_get_string();
 char lex_get_char();

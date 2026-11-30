@@ -8,6 +8,13 @@
 struct ast* expr();
 struct ast* stmt();
 
+struct ast* make_ast() {
+    struct ast* ast = ast_new();
+    ast->line = lex_get_line();
+    ast->col = lex_get_col();
+    return ast;
+}
+
 bool accept(enum token t) {
     if (lex_peek() == t) {
         lex_consume();
@@ -28,7 +35,7 @@ bool expect(enum token t) {
 
 struct ast* string() {
     if(accept(TOK_STR)) {
-        struct ast* ast = ast_new();
+        struct ast* ast = make_ast();
         ast->type = AST_STR;
         ast->str.value = lex_get_string();
         return ast;
@@ -38,7 +45,7 @@ struct ast* string() {
 
 struct ast* character() {
     if(accept(TOK_CHR)) {
-        struct ast* ast = ast_new();
+        struct ast* ast = make_ast();
         ast->type = AST_CHR;
         ast->chr.value = lex_get_char();
         return ast;
@@ -48,7 +55,7 @@ struct ast* character() {
 
 struct ast* number() {
     if(accept(TOK_NUMBER)) {
-        struct ast* ast = ast_new();
+        struct ast* ast = make_ast();
         ast->type = AST_NUMBER;
         ast->number.value = lex_get_number();
         return ast;
@@ -58,7 +65,7 @@ struct ast* number() {
 
 struct ast* ident() {
     if(accept(TOK_IDENT)) {
-        struct ast* ast = ast_new();
+        struct ast* ast = make_ast();
         ast->type = AST_IDENT;
         ast->ident.value = lex_get_ident();
         return ast;
@@ -69,7 +76,7 @@ struct ast* ident() {
 struct ast* type() {
     struct ast* id = ident();
     if(id == NULL) return NULL;
-    struct ast* ast = ast_new();
+    struct ast* ast = make_ast();
     ast->type = AST_UNARY;
     ast->unary.op = OP_TYPE;
 
@@ -82,7 +89,7 @@ struct ast* type() {
         data[i] = '*';
         i++;
     }
-    ast->unary.next = ast_new();
+    ast->unary.next = make_ast();
     ast->unary.next->type = AST_IDENT;
     ast->unary.next->ident.value = strdup(data);
 
@@ -112,7 +119,7 @@ struct ast* expr_1() {
         switch(lex_peek()) {
             case TOK_INC: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_UNARY;
                 new->unary.op = OP_POST_INC;
                 new->unary.next = left;
@@ -121,7 +128,7 @@ struct ast* expr_1() {
             }
             case TOK_DEC: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_UNARY;
                 new->unary.op = OP_POST_DEC;
                 new->unary.next = left;
@@ -132,7 +139,7 @@ struct ast* expr_1() {
                 lex_consume();
                 struct ast* arg = expr();
                 if(arg) {
-                    struct ast* arg_list = ast_new();
+                    struct ast* arg_list = make_ast();
                     arg_list->type = AST_LIST;
                     arg_list->list.op = OP_CALL_ARGS;
                     
@@ -150,14 +157,14 @@ struct ast* expr_1() {
                     arg_list->list.list = malloc(i * sizeof(struct ast*));
                     memcpy(arg_list->list.list, args, i * sizeof(struct ast*));
 
-                    struct ast* new = ast_new();
+                    struct ast* new = make_ast();
                     new->type = AST_BINARY;
                     new->binary.op = OP_CALL;
                     new->binary.left = left;
                     new->binary.right = arg_list;
                     left = new;
                 } else {
-                    struct ast* new = ast_new();
+                    struct ast* new = make_ast();
                     new->type = AST_UNARY;
                     new->unary.op = OP_CALL;
                     new->unary.next = left;
@@ -171,7 +178,7 @@ struct ast* expr_1() {
                 if(index == NULL) error("Expected expression");
                 expect(TOK_RBRACKET);
 
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_ARRAY_DEREF;
                 new->binary.left = left;
@@ -190,7 +197,7 @@ struct ast* expr_2() {
     switch(lex_peek()) {
         case TOK_INC: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_PRE_INC;
             new->unary.next = expr_2();
@@ -199,7 +206,7 @@ struct ast* expr_2() {
         }
         case TOK_DEC: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_PRE_DEC;
             new->unary.next = expr_2();
@@ -208,7 +215,7 @@ struct ast* expr_2() {
         }
         case TOK_PLUS: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_UNARY_PLUS;
             new->unary.next = expr_2();
@@ -217,7 +224,7 @@ struct ast* expr_2() {
         }
         case TOK_MINUS: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_UNARY_MINUS;
             new->unary.next = expr_2();
@@ -226,7 +233,7 @@ struct ast* expr_2() {
         }
         case TOK_BOOLINV: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_BOOLINV;
             new->unary.next = expr_2();
@@ -235,7 +242,7 @@ struct ast* expr_2() {
         }
         case TOK_LOGINV: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_LOGINV;
             new->unary.next = expr_2();
@@ -244,7 +251,7 @@ struct ast* expr_2() {
         }
         case TOK_STAR: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_DEREF;
             new->unary.next = expr_2();
@@ -253,7 +260,7 @@ struct ast* expr_2() {
         }
         case TOK_AMPERSAND: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_REF;
             new->unary.next = expr_2();
@@ -274,7 +281,7 @@ struct ast* expr_3() {
         switch(lex_peek()) {
             case TOK_STAR: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_MUL;
                 new->binary.left = left;
@@ -286,7 +293,7 @@ struct ast* expr_3() {
             }
             case TOK_DIV: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_DIV;
                 new->binary.left = left;
@@ -298,7 +305,7 @@ struct ast* expr_3() {
             }
             case TOK_MOD: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_MOD;
                 new->binary.left = left;
@@ -321,7 +328,7 @@ struct ast* expr_4() {
         switch(lex_peek()) {
             case TOK_PLUS: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_ADD;
                 new->binary.left = left;
@@ -333,7 +340,7 @@ struct ast* expr_4() {
             }
             case TOK_MINUS: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_SUB;
                 new->binary.left = left;
@@ -356,7 +363,7 @@ struct ast* expr_5() {
         switch(lex_peek()) {
             case TOK_LSHIFT: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_LSHIFT;
                 new->binary.left = left;
@@ -368,7 +375,7 @@ struct ast* expr_5() {
             }
             case TOK_RSHIFT: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_RSHIFT;
                 new->binary.left = left;
@@ -391,7 +398,7 @@ struct ast* expr_6() {
         switch(lex_peek()) {
             case TOK_LESS: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_LESS;
                 new->binary.left = left;
@@ -403,7 +410,7 @@ struct ast* expr_6() {
             }
             case TOK_LEQ: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_LEQ;
                 new->binary.left = left;
@@ -415,7 +422,7 @@ struct ast* expr_6() {
             }
             case TOK_GREATER: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_GREATER;
                 new->binary.left = left;
@@ -427,7 +434,7 @@ struct ast* expr_6() {
             }
             case TOK_GEQ: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_GEQ;
                 new->binary.left = left;
@@ -450,7 +457,7 @@ struct ast* expr_7() {
         switch(lex_peek()) {
             case TOK_EQUALTO: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_EQUALTO;
                 new->binary.left = left;
@@ -462,7 +469,7 @@ struct ast* expr_7() {
             }
             case TOK_NEQ: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_NEQ;
                 new->binary.left = left;
@@ -485,7 +492,7 @@ struct ast* expr_8() {
         switch(lex_peek()) {
             case TOK_AMPERSAND: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_AND;
                 new->binary.left = left;
@@ -508,7 +515,7 @@ struct ast* expr_9() {
         switch(lex_peek()) {
             case TOK_XOR: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_XOR;
                 new->binary.left = left;
@@ -531,7 +538,7 @@ struct ast* expr_10() {
         switch(lex_peek()) {
             case TOK_OR: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_OR;
                 new->binary.left = left;
@@ -554,7 +561,7 @@ struct ast* expr_11() {
         switch(lex_peek()) {
             case TOK_BOOLAND: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_BOOLAND;
                 new->binary.left = left;
@@ -577,7 +584,7 @@ struct ast* expr_12() {
         switch(lex_peek()) {
             case TOK_BOOLOR: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_BOOLOR;
                 new->binary.left = left;
@@ -604,7 +611,7 @@ struct ast* expr_13() {
         struct ast* a_else = expr_13();
         if(a_else == NULL) error("Expected expression");
 
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_TERNARY;
         new->ternary.op = OP_TERNARY;
         new->ternary.left = left;
@@ -622,7 +629,7 @@ struct ast* expr_14() {
     switch(lex_peek()) {
         case TOK_EQUALS: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
@@ -634,14 +641,14 @@ struct ast* expr_14() {
         }
         case TOK_EQPLUS: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_ADD;
             right->binary.left = left;
@@ -653,14 +660,14 @@ struct ast* expr_14() {
         }
         case TOK_EQMINUS: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_SUB;
             right->binary.left = left;
@@ -672,14 +679,14 @@ struct ast* expr_14() {
         }
         case TOK_EQMUL: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_MUL;
             right->binary.left = left;
@@ -691,14 +698,14 @@ struct ast* expr_14() {
         }
         case TOK_EQDIV: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_DIV;
             right->binary.left = left;
@@ -710,14 +717,14 @@ struct ast* expr_14() {
         }
         case TOK_EQMOD: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_MOD;
             right->binary.left = left;
@@ -729,14 +736,14 @@ struct ast* expr_14() {
         }
         case TOK_EQLSHIFT: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_LSHIFT;
             right->binary.left = left;
@@ -748,14 +755,14 @@ struct ast* expr_14() {
         }
         case TOK_EQRSHIFT: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_RSHIFT;
             right->binary.left = left;
@@ -767,14 +774,14 @@ struct ast* expr_14() {
         }
         case TOK_EQAND: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_AND;
             right->binary.left = left;
@@ -786,14 +793,14 @@ struct ast* expr_14() {
         }
         case TOK_EQXOR: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_XOR;
             right->binary.left = left;
@@ -805,14 +812,14 @@ struct ast* expr_14() {
         }
         case TOK_EQOR: {
             lex_consume();
-            struct ast* new = ast_new();
+            struct ast* new = make_ast();
             new->type = AST_BINARY;
             new->binary.op = OP_ASSIGN;
             new->binary.left = left;
         
             struct ast* val = expr_14();
             if(val == NULL) error("Expected expression");
-            struct ast* right = ast_new();
+            struct ast* right = make_ast();
             right->type = AST_BINARY;
             right->binary.op = OP_OR;
             right->binary.left = left;
@@ -835,7 +842,7 @@ struct ast* expr_15() {
         switch(lex_peek()) {
             case TOK_COMMA: {
                 lex_consume();
-                struct ast* new = ast_new();
+                struct ast* new = make_ast();
                 new->type = AST_BINARY;
                 new->binary.op = OP_COMMA;
                 new->binary.left = left;
@@ -859,7 +866,7 @@ struct ast* parse_while() {
         expect(TOK_LPAREN);
         struct ast* cond = expr();
         expect(TOK_RPAREN);
-        struct ast* top = ast_new();
+        struct ast* top = make_ast();
         top->type = AST_BINARY;
         top->binary.op = OP_WHILE;
         top->binary.left = cond;
@@ -872,7 +879,7 @@ struct ast* parse_while() {
 struct ast* parse_default() {
     if(accept(TOK_DEFAULT)) {
         expect(TOK_COLON);
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_DEFAULT;
         return new;
@@ -886,7 +893,7 @@ struct ast* parse_case() {
         if(e == NULL) error("Expected expression");
         expect(TOK_COLON);
 
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_CASE;
         new->unary.next = e;
@@ -904,7 +911,7 @@ struct ast* parse_switch() {
         expect(TOK_RPAREN);
         expect(TOK_LBRACE);
 
-        struct ast* body = ast_new();
+        struct ast* body = make_ast();
         body->type = AST_LIST;
         body->list.op = OP_SWITCH_BODY;
         struct ast* labels[1024];
@@ -923,7 +930,7 @@ struct ast* parse_switch() {
         memcpy(body->list.list, labels, sz * sizeof(struct ast*));
         body->list.sz = sz;
 
-        struct ast* top = ast_new();
+        struct ast* top = make_ast();
         top->type = AST_BINARY;
         top->binary.op = OP_SWITCH;
         top->binary.left = e;
@@ -936,7 +943,7 @@ struct ast* parse_switch() {
 
 struct ast* parse_return() {
     if(accept(TOK_RETURN)) {
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_RETURN;
         new->unary.next = expr();
@@ -958,7 +965,7 @@ struct ast* parse_if() {
 
         if(accept(TOK_ELSE)) else_body = stmt();
 
-        struct ast* top = ast_new();
+        struct ast* top = make_ast();
         top->type = AST_TERNARY;
         top->ternary.op = OP_IF;
         top->ternary.left = e;
@@ -974,7 +981,7 @@ struct ast* parse_goto() {
     if(accept(TOK_GOTO)) {
         struct ast* i = ident();
         expect(TOK_SEMICOLON);
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_GOTO;
         new->unary.next = i;
@@ -1003,20 +1010,20 @@ struct ast* var_decl() {
         val = expr();
     }
 
-    struct ast* proto = ast_new();
+    struct ast* proto = make_ast();
     proto->type = AST_BINARY;
     proto->binary.op = OP_VAR_PROTO;
     proto->binary.left = t;
     proto->binary.right = id;
 
     if(arr || val) {
-        struct ast* body = ast_new();
+        struct ast* body = make_ast();
         body->type = AST_BINARY;
         body->binary.op = OP_VAR_BODY;
         body->binary.left = arr;
         body->binary.right = val;
         
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_BINARY;
         new->binary.op = OP_VAR;
         new->binary.left = proto;
@@ -1038,14 +1045,14 @@ struct ast* parse_for() {
         expect(TOK_RPAREN);
         struct ast* s = stmt();
 
-        struct ast* clause = ast_new();
+        struct ast* clause = make_ast();
         clause->type = AST_TERNARY;
         clause->ternary.op = OP_FOR_CLAUSE;
         clause->ternary.left = a1;
         clause->ternary.center = a2;
         clause->ternary.right = a3;
 
-        struct ast* top = ast_new();
+        struct ast* top = make_ast();
         top->type = AST_BINARY;
         top->binary.op = OP_FOR;
         top->binary.left = clause;
@@ -1066,7 +1073,7 @@ struct ast* do_while() {
         expect(TOK_RPAREN);
         expect(TOK_SEMICOLON);
 
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_BINARY;
         new->binary.op = OP_DO_WHILE;
         new->binary.left = s;
@@ -1080,7 +1087,7 @@ struct ast* do_while() {
 struct ast* parse_break() {
     if(accept(TOK_BREAK)) {
         expect(TOK_SEMICOLON);
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_BREAK;
         return new;
@@ -1107,7 +1114,7 @@ struct ast* stmt() {
     if((a = parse_switch())) return a;
     if((a = parse_while())) return a;
     if(accept(TOK_LBRACE)) {
-        struct ast* body = ast_new();
+        struct ast* body = make_ast();
         body->type = AST_LIST;
         body->list.op = OP_STMT_BODY;
         struct ast* stmts[1024];
@@ -1134,13 +1141,13 @@ struct ast* arg() {
         array = 1;
     }
     
-    struct ast* new = ast_new();
+    struct ast* new = make_ast();
     new->type = AST_TERNARY;
     new->ternary.op = OP_ARG;
     new->ternary.left = t;
     new->ternary.center = id;
 
-    struct ast* right = ast_new();
+    struct ast* right = make_ast();
     right->type = AST_NUMBER;
     right->number.value = array;
     new->ternary.right = right;
@@ -1149,7 +1156,7 @@ struct ast* arg() {
 }
 
 struct ast* arg_list() {
-    struct ast* list = ast_new();
+    struct ast* list = make_ast();
     list->type = AST_LIST;
     list->list.op = OP_ARG_LIST;
     struct ast* stmts[1024];
@@ -1176,11 +1183,11 @@ struct ast* decl() {
     if(accept(TOK_LPAREN)) { // function
         struct ast* args = arg_list();
         expect(TOK_RPAREN);
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_TERNARY;
         new->ternary.op = OP_FUNC_PROTO;
 
-        struct ast* func_id = ast_new();
+        struct ast* func_id = make_ast();
         func_id->type = AST_BINARY;
         func_id->binary.op = OP_FUNC_ID;
         func_id->binary.left = t;
@@ -1190,7 +1197,7 @@ struct ast* decl() {
         new->ternary.center = args;
 
         if(accept(TOK_LBRACE)) {
-            struct ast* body = ast_new();
+            struct ast* body = make_ast();
             body->type = AST_LIST;
             body->list.op = OP_FUNC_BODY;
             struct ast* stmts[1024];
@@ -1217,19 +1224,19 @@ struct ast* decl() {
             val = expr();
         }
 
-        struct ast* proto = ast_new();
+        struct ast* proto = make_ast();
         proto->type = AST_BINARY;
         proto->binary.op = OP_VAR_PROTO;
         proto->binary.left = t;
         proto->binary.right = id;
             
-        struct ast* new = ast_new();
+        struct ast* new = make_ast();
         new->type = AST_BINARY;
         new->binary.op = OP_VAR;
         new->binary.left = proto;
 
         if(arr || val) {
-            struct ast* body = ast_new();
+            struct ast* body = make_ast();
             body->type = AST_BINARY;
             body->binary.op = OP_VAR_BODY;
             body->binary.left = arr;
@@ -1244,7 +1251,7 @@ struct ast* decl() {
 }
 
 struct ast* program() {
-    struct ast* body = ast_new();
+    struct ast* body = make_ast();
     body->type = AST_LIST;
     body->list.op = OP_PROGRAM;
     struct ast* decls[1024];

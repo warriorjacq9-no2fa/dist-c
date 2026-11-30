@@ -4,7 +4,7 @@ CFLAGS = -O0 -Wall -Wextra -g# \
     -fno-omit-frame-pointer
 
 LD = $(CC)
-LDFLAGS = -O2# \
+LDFLAGS = -O0# \
     -fsanitize=address,undefined \
     -fno-omit-frame-pointer
 LIBS = 

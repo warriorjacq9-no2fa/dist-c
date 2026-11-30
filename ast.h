@@ -102,6 +102,7 @@ enum op {
 };
 
 struct ast {
+    size_t line, col;
     union {
         struct { int value; } number;
         struct { char* value; } ident;

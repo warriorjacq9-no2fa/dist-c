@@ -251,8 +251,26 @@ size_t get_line(size_t pos) {
     return lines + 1;
 }
 
+size_t get_col(size_t pos) {
+    size_t idx = 0;
+    for(size_t i = 0; i < pos; i++) {
+        if(data[i] == '\n') idx = i;
+    }
+    return pos - idx;
+}
+
+size_t lex_get_line() {
+    return peek_pos ? get_line(peek_pos) : get_line(pos);
+}
+
+size_t lex_get_col() {
+    return peek_pos ? get_col(peek_pos) : get_col(pos);
+}
+
 [[noreturn]] void error(const char* msg) {
-    fprintf(stderr, "%s at line %lu\n", msg, peek_pos ? get_line(peek_pos) : get_line(pos));
+    fprintf(stderr, "%s at %lu:%lu\n", msg,
+        lex_get_line(), lex_get_col()
+    );
     exit(1);
 }
 

@@ -31,7 +31,7 @@ void emit(char* s) {
 }
 
 [[noreturn]] void c_error(struct ast* ast, char* msg) { // TODO: line numbers
-    fprintf(stderr, "%s\n", msg);
+    fprintf(stderr, "%s at %lu:%lu\n", msg, ast->line, ast->col);
     exit(1);
 }
 
@@ -54,7 +54,7 @@ struct dict* get_idents(struct ast* ast) {
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
             dict->v->sz = 1;
 
-            struct scoped_type* t = malloc(sizeof(struct scoped_type));
+            struct scoped_type* t = calloc(1, sizeof(struct scoped_type));
             t->scope_top = stack[sp];
             t->type = strdup(ast->binary.left->unary.next->ident.value);
             dict->v->data[0] = t;
@@ -69,7 +69,7 @@ struct dict* get_idents(struct ast* ast) {
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
             dict->v->sz = 1;
 
-            struct scoped_type* t = malloc(sizeof(struct scoped_type));
+            struct scoped_type* t = calloc(1, sizeof(struct scoped_type));
 
             char* original = id->binary.left->unary.next->ident.value;
             size_t len = strlen(original);
@@ -144,6 +144,7 @@ _case_ternary: {
     }
     return dict;
 }
+
 // TODO: types
 enum value do_compile(struct ast* ast) {
     if(ast == NULL) return VAL_NONE;
@@ -559,7 +560,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    setb al\n");
@@ -589,7 +590,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    setbe al\n");
@@ -619,7 +620,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    seta al\n");
@@ -649,7 +650,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    setae al\n");
@@ -679,7 +680,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    sete al\n");
@@ -709,7 +710,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    cmp rcx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     emit("    setne al\n");
@@ -850,7 +851,7 @@ enum value do_compile(struct ast* ast) {
                             emit("    mov rdx, [rax]\n");
                             break;
                         default:
-                            c_error(ast, "Expected rvalue\n");
+                            c_error(ast, "Expected rvalue");
                             break;
                     }
                     struct ast* body = ast->binary.right;
@@ -973,7 +974,7 @@ enum value do_compile(struct ast* ast) {
                         struct scoped_type* t = dict_get(
                             vars, func_name
                         );
-                        t->replacement = strdup("fib");
+                        t->replacement = func_name;
                         t->replacement_type = VAL_PTR;
                         snprintf(buf, 256, "%s:\n",
                             func_name
