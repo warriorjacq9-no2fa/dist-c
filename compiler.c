@@ -145,6 +145,92 @@ _case_ternary: {
     return dict;
 }
 
+// TODO: scope and ident as key, replacement and replacement type as value
+void do_replacements(struct ast* ast) {
+    if(ast == NULL) return;
+    switch(ast->type) {
+        case AST_NUMBER:
+        case AST_IDENT:
+        case AST_CHR:
+        case AST_STR:
+            break;
+        default: {
+            char buf[256];
+            switch(ast->unary.op) {
+                case OP_VAR_PROTO: {
+                    char* var_name = ast->binary.right->ident.value;
+                    struct scoped_type* t = dict_get(
+                        vars, var_name
+                    );
+                    if(t->scope_top->unary.op == OP_PROGRAM) {
+                        t->replacement = var_name;
+                        t->replacement_type = VAL_PTR;
+                        snprintf(buf, 256,
+                            "%s: dq 0\n", var_name
+                        );
+                        emit(buf);
+                    } else {
+                        // TODO: stack variables
+                    }
+                    break;
+                }
+                case OP_FUNC_PROTO: {
+                    char* func_name = ast->ternary.left->binary.right->ident.value;
+                    struct scoped_type* t = dict_get(
+                        vars, func_name
+                    );
+                    t->replacement = func_name;
+                    t->replacement_type = VAL_PTR;
+                    struct ast* args = ast->ternary.center;
+                    for(size_t i = 0; i < args->list.sz; i++) {
+                        struct scoped_type* t = dict_get(
+                            vars, 
+                            args->list.list[i]->ternary.center->ident.value
+                        );
+                        if(args->list.list[i]->ternary.right->number.value) {
+                            snprintf(buf, 256, 
+                                "rbp + %lu",
+                                i * 8 + 16
+                            );
+                            t->replacement = strdup(buf);
+                            t->replacement_type = VAL_PTR;
+                        } else {
+                            snprintf(buf, 256, 
+                                "[rbp + %lu]",
+                                i * 8 + 16
+                            );
+                            t->replacement = strdup(buf);
+                            t->replacement_type = VAL_LITERAL;
+                        }
+                    }
+                    break;
+                }
+                default: {
+                    switch(ast->type) {
+                        case AST_UNARY:
+                            do_replacements(ast->unary.next);
+                            break;
+                        case AST_BINARY:
+                            do_replacements(ast->binary.left);
+                            do_replacements(ast->binary.right);
+                            break;
+                        case AST_TERNARY:
+                            do_replacements(ast->ternary.left);
+                            do_replacements(ast->ternary.center);
+                            do_replacements(ast->ternary.right);
+                            break;
+                        case AST_LIST:
+                            for(size_t i = 0; i < ast->list.sz; i++)
+                                do_replacements(ast->list.list[i]);
+                            break;
+                        default: break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // TODO: types
 enum value do_compile(struct ast* ast) {
     if(ast == NULL) return VAL_NONE;
@@ -971,39 +1057,12 @@ enum value do_compile(struct ast* ast) {
                     if(body) {
                         char buf[256];
                         char* func_name = ast->ternary.left->binary.right->ident.value;
-                        struct scoped_type* t = dict_get(
-                            vars, func_name
-                        );
-                        t->replacement = func_name;
-                        t->replacement_type = VAL_PTR;
                         snprintf(buf, 256, "%s:\n",
                             func_name
                         );
                         emit(buf);
                         emit("push rbp\n");
                         emit("mov rbp, rsp\n");
-                        struct ast* args = ast->ternary.center;
-                        for(size_t i = 0; i < args->list.sz; i++) {
-                            struct scoped_type* t = dict_get(
-                                vars, 
-                                args->list.list[i]->ternary.center->ident.value
-                            );
-                            if(args->list.list[i]->ternary.right->number.value) {
-                                snprintf(buf, 256, 
-                                    "rbp + %lu",
-                                    i * 8 + 16
-                                );
-                                t->replacement = strdup(buf);
-                                t->replacement_type = VAL_PTR;
-                            } else {
-                                snprintf(buf, 256, 
-                                    "[rbp + %lu]",
-                                    i * 8 + 16
-                                );
-                                t->replacement = strdup(buf);
-                                t->replacement_type = VAL_LITERAL;
-                            }
-                        }
                         for(size_t i = 0; i < body->list.sz; i++)
                             do_compile(body->list.list[i]);
                     }
@@ -1015,39 +1074,6 @@ enum value do_compile(struct ast* ast) {
             }
     }
     return VAL_LITERAL;
-}
-
-void do_replace(char* data) {
-    char* ptr = data;
-    while((ptr = strstr(ptr, "_var_"))) {
-        size_t idx = ptr - data;
-        char* var = strdup(ptr);
-        size_t len = strlen(var);
-        for(size_t i = 0; i < len; i++) {
-            if(var[i] == ' ' || var[i] == '\n') {
-                var[i] = '\0';
-                break;
-            }
-        }
-        printf("Found var %s at index %ld\n", &var[5], idx);
-        struct scoped_type* t = dict_get(vars, &var[5]);
-        if(t && t->replacement) {
-            size_t r_len = strlen(t->replacement);
-            size_t var_len = strlen(var);
-            size_t ptr_len = strlen(ptr);
-
-            printf("r_len=%lu var_len=%lu ptr_len=%lu\n", r_len, var_len, ptr_len);
-            printf("memmove %p %p %lu\n", ptr, &ptr[var_len], ptr_len - var_len);
-            printf("memmove %p %p %lu\n", &ptr[r_len], ptr, ptr_len - r_len);
-            printf("memcpy %p %p %lu\n", ptr, t->replacement, r_len);
-
-            memmove(ptr, &ptr[var_len], ptr_len - var_len);
-            memmove(&ptr[r_len], ptr, ptr_len - r_len);
-            memcpy(ptr, t->replacement, r_len);
-            ptr += r_len;
-        } else ptr += strlen(var);
-        free(var);
-    }
 }
 
 void compile(struct ast* ast) {
@@ -1066,7 +1092,22 @@ void compile(struct ast* ast) {
         );
     }
     printf("}\n");
+
+    do_replacements(ast);
+
+    printf("{\n");
+    for(size_t i = 0; i < sz; i++) {
+        struct scoped_type* t = vars->v->data[i];
+        printf("    %s: %s %p(%s); %s %u\n",
+            (char*)vars->k->data[i], t->type, t->scope_top,
+            op_strings[t->scope_top->unary.op],
+            t->replacement, t->replacement_type
+        );
+    }
+    printf("}\n");
+
     do_compile(ast);
+
     fprintf(stderr, "\
 section .text\
 global _start\
