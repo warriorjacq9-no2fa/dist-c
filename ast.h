@@ -128,5 +128,6 @@ struct ast {
 struct ast* ast_new();
 void ast_free(struct ast* ast);
 void ast_print(struct ast* ast);
+void ast_print_n(struct ast* ast, size_t n);
 
 #endif

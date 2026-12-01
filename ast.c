@@ -192,3 +192,93 @@ void ast_print(struct ast* ast) {
     _ast_print(ast, 4);
     printf("\n");
 }
+
+void _ast_print_n(struct ast* ast, size_t n, int indent) {
+    if(ast == NULL) return;
+    if(n == 0) return;
+    switch(ast->type) {
+        case AST_NUMBER:
+            printf("$%d", ast->number.value);
+            break;
+        case AST_IDENT:
+            printf("%s", ast->ident.value);
+            break;
+        case AST_STR:
+            printf("$\"%s\"", ast->str.value);
+            break;
+        case AST_CHR:
+            printf("$'%c'", ast->chr.value);
+            break;
+        case AST_UNARY:
+            if(ast->unary.op >= 0 && ast->unary.op < _OP_ENDOFLIST)
+                printf("(%s\n", op_strings[ast->binary.op]);
+            else
+                printf("(\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->unary.next, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent - 4; i++) printf(" ");
+            printf(")");
+            break;
+        case AST_BINARY:
+            if(ast->binary.op >= 0 && ast->binary.op < _OP_ENDOFLIST)
+                printf("(%s\n", op_strings[ast->binary.op]);
+            else
+                printf("(\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->binary.left, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->binary.right, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent - 4; i++) printf(" ");
+            printf(")");
+            break;
+        case AST_TERNARY:
+            if(ast->ternary.op >= 0 && ast->ternary.op < _OP_ENDOFLIST)
+                printf("(%s\n", op_strings[ast->ternary.op]);
+            else
+                printf("(\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->ternary.left, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->ternary.center, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent; i++) printf(" ");
+            _ast_print_n(ast->ternary.right, n - 1, indent + 4);
+            printf("\n");
+
+            for(int i = 0; i < indent - 4; i++) printf(" ");
+            printf(")");
+            break;
+        case AST_LIST:
+            if(ast->list.op >= 0 && ast->list.op < _OP_ENDOFLIST)
+                printf("(%s\n", op_strings[ast->list.op]);
+            else
+                printf("(\n");
+
+            for(size_t idx = 0; idx < ast->list.sz; idx++) {
+                for(int i = 0; i < indent; i++) printf(" ");
+                _ast_print_n(ast->list.list[idx], n - 1, indent + 4);
+                printf("\n");
+            }
+
+            for(int i = 0; i < indent - 4; i++) printf(" ");
+            printf(")");
+            break;
+    }
+}
+
+void ast_print_n(struct ast* ast, size_t n) {
+    _ast_print_n(ast, n, 4);
+    printf("\n");
+}

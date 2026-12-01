@@ -130,68 +130,54 @@ struct dict* get_idents(struct ast* ast) {
 
             dict->sz = 1;
 
-            if(ast->ternary.right) {
-                stack[--sp] = ast->ternary.right;
-            } else {
-                stack[--sp] = ast;
-            }
-            is_scope = true;
-            goto _case_ternary;
-            break;
+            [[fallthrough]];
         }
-        case OP_FOR: // TODO: follow compiler.c's method of handling these (don't use generic default-switch)
+        case OP_FOR:
+        // Ternary
+            if(dict == NULL) dict = dict_new(0);
+            stack[--sp] = ast;
+            struct dict* a = get_idents(ast->ternary.left);
+            if(a && a->sz > 0) dict = dict_append(dict, a);
+            else dict_free(a);
+
+            struct dict* b = get_idents(ast->ternary.center);
+            if(b && b->sz > 0) dict = dict_append(dict, b);
+            else dict_free(b);
+
+            struct dict* c = get_idents(ast->ternary.right);
+            if(c && c->sz > 0) dict = dict_append(dict, c);
+            else dict_free(c);
+            sp++;
+            break;
+        
+        case OP_VAR:
+        // Binary
+            dict = dict_new(0);
+            stack[--sp] = ast;
+            struct dict* d = get_idents(ast->binary.left);
+            if(d && d->sz > 0) dict = dict_append(dict, d);
+            else dict_free(d);
+
+            struct dict* e = get_idents(ast->binary.right);
+            if(e && e->sz > 0) dict = dict_append(dict, e);
+            else dict_free(e);
+            sp++;
+            break;
+
         case OP_SWITCH_BODY:
+        case OP_ARG_LIST:
         case OP_STMT_BODY:
         case OP_FUNC_BODY:
         case OP_PROGRAM:
-            is_scope = true;
-            [[fallthrough]];
-        default:
+        // List
             dict = dict_new(0);
-            if(is_scope) stack[--sp] = ast;
-            switch(ast->type) {
-                case AST_UNARY: {
-                    struct dict* a = get_idents(ast->unary.next);
-                    if(a && a->sz > 0) dict = dict_append(dict, a);
-                    else dict_free(a);
-                    break;
-                }
-                case AST_BINARY: {
-                    struct dict* a = get_idents(ast->binary.left);
-                    if(a && a->sz > 0) dict = dict_append(dict, a);
-                    else dict_free(a);
-
-                    struct dict* b = get_idents(ast->binary.right);
-                    if(b && b->sz > 0) dict = dict_append(dict, b);
-                    else dict_free(b);
-                    break;
-                }
-                case AST_TERNARY:
-_case_ternary: {
-                    struct dict* a = get_idents(ast->ternary.left);
-                    if(a && a->sz > 0) dict = dict_append(dict, a);
-                    else dict_free(a);
-
-                    struct dict* b = get_idents(ast->ternary.center);
-                    if(b && b->sz > 0) dict = dict_append(dict, b);
-                    else dict_free(b);
-
-                    struct dict* c = get_idents(ast->ternary.right);
-                    if(c && c->sz > 0) dict = dict_append(dict, c);
-                    else dict_free(c);
-                    break;
-                }
-                case AST_LIST: {
-                    for(size_t i = 0; i < ast->list.sz; i++) {
-                        struct dict* a = get_idents(ast->list.list[i]);
-                        if(a && a->sz > 0) dict = dict_append(dict, a);
-                        else dict_free(a);
-                    }
-                    break;
-                }
-                default: break;
+            stack[--sp] = ast;
+            for(size_t i = 0; i < ast->list.sz; i++) {
+                struct dict* a = get_idents(ast->list.list[i]);
+                if(a && a->sz > 0) dict = dict_append(dict, a);
+                else dict_free(a);
             }
-            if(is_scope) sp++;
+            sp++;
             break;
     }
     return dict;
