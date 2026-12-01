@@ -1,20 +1,22 @@
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include "dict.h"
 
 struct dict* dict_new(size_t sz) {
-    struct dict* dict = malloc(sizeof(struct dict));
+    struct dict* dict = malloc(sizeof(struct dict) + sz * sizeof(size_t));
     dict->k = malloc(sizeof(struct array) + sz * sizeof(void*));
-    dict->k->sz = sz;
     dict->v = malloc(sizeof(struct array) + sz * sizeof(void*));
-    dict->v->sz = sz;
+    memset(dict->len, 0, sz * sizeof(size_t));
+    dict->sz = sz;
     return dict;
 }
 
 void dict_free(struct dict* dict) {
-    for(size_t i = 0; i < dict->k->sz; i++) free(dict->k->data[i]);
-    for(size_t i = 0; i < dict->v->sz; i++) free(dict->v->data[i]);
+    if(dict == NULL) return;
+    for(size_t i = 0; i < dict->sz; i++) free(dict->k->data[i]);
+    for(size_t i = 0; i < dict->sz; i++) free(dict->v->data[i]);
 
     free(dict->k);
     free(dict->v);
@@ -22,27 +24,30 @@ void dict_free(struct dict* dict) {
 }
 
 /* Append src onto dict and destroy src */
-void dict_append(struct dict* dest, struct dict* src) {
-    size_t k_sz = sizeof(struct array) + (dest->k->sz + src->k->sz) * sizeof(void*);
-    size_t v_sz = sizeof(struct array) + (dest->v->sz + src->v->sz) * sizeof(void*);
+struct dict* dict_append(struct dict* dest, struct dict* src) {
+    dest = realloc(dest, sizeof(struct dict) + (dest->sz + src->sz) * sizeof(size_t));
 
-    dest->k = realloc(dest->k, k_sz);
-    dest->v = realloc(dest->v, v_sz);
+    size_t sz = sizeof(struct array) + (dest->sz + src->sz) * sizeof(void*);
 
-    memcpy(&dest->k->data[dest->k->sz], src->k->data, src->k->sz * sizeof(void*));
-    dest->k->sz += src->k->sz;
+    dest->k = realloc(dest->k, sz);
+    dest->v = realloc(dest->v, sz);
 
-    memcpy(&dest->v->data[dest->v->sz], src->v->data, src->v->sz * sizeof(void*));
-    dest->v->sz += src->v->sz;
+    memcpy(&dest->k->data[dest->sz], src->k->data, src->sz * sizeof(void*));
+    memcpy(&dest->v->data[dest->sz], src->v->data, src->sz * sizeof(void*));
+    memcpy(&dest->len[dest->sz], src->len, src->sz * sizeof(size_t));
+
+    dest->sz += src->sz;
 
     free(src->k);
     free(src->v);
     free(src);
+    return dest;
 }
 
 void* dict_get(struct dict* dict, void* key, size_t key_len) {
-    for(size_t i = 0; i < dict->k->sz; i++) {
-        if(memcmp(dict->k->data[i], key, key_len) == 0)
+    for(size_t i = 0; i < dict->sz; i++) {
+        if(dict->len[i] != key_len) continue;
+        if(memcmp(dict->k->data[i], key, dict->len[i]) == 0)
             return dict->v->data[i];
     }
     return NULL;

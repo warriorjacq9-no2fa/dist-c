@@ -35,6 +35,7 @@ void emit(char* s) {
 }
 
 [[noreturn]] void c_error(struct ast* ast, char* msg) {
+    fflush(stdout);
     fprintf(stderr, "%s at %lu:%lu\n", msg, ast->line, ast->col);
     exit(1);
 }
@@ -44,7 +45,7 @@ struct dict* get_idents(struct ast* ast) {
     /* Push on entering new scope */
     static struct ast* stack[128] = {0};
     static size_t sp = 127;
-    struct dict* dict = dict_new(0);
+    struct dict* dict = NULL;
     if(
         ast == NULL || ast->type == AST_NUMBER || ast->type == AST_IDENT
         || ast->type == AST_CHR || ast->type == AST_STR
@@ -52,9 +53,10 @@ struct dict* get_idents(struct ast* ast) {
     bool is_scope = false;
     switch(ast->unary.op) {
         case OP_ARG: {
+            dict = dict_new(1);
+
             char* arg_name = ast->ternary.center->ident.value;
             dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
-            dict->k->sz = 1;
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(arg_name) + 1
@@ -63,18 +65,22 @@ struct dict* get_idents(struct ast* ast) {
             strcpy(k->ident, arg_name);
             dict->k->data[0] = k;
 
+            dict->len[0] = sizeof(struct dict_key) + strlen(arg_name) + 1;
+
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
-            dict->v->sz = 1;
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->ternary.left->unary.next->ident.value);
             dict->v->data[0] = v;
+
+            dict->sz = 1;
             break;
         }
         case OP_VAR_PROTO: {
+            dict = dict_new(1);
+
             char* var_name = ast->binary.right->ident.value;
             dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
-            dict->k->sz = 1;
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(var_name)+ 1
@@ -83,19 +89,23 @@ struct dict* get_idents(struct ast* ast) {
             strcpy(k->ident, var_name);
             dict->k->data[0] = k;
 
+            dict->len[0] = sizeof(struct dict_key) + strlen(var_name) + 1;
+
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
-            dict->v->sz = 1;
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->binary.left->unary.next->ident.value);
             dict->v->data[0] = v;
+
+            dict->sz = 1;
             break;
         }
         case OP_FUNC_PROTO: {
+            dict = dict_new(1);
+
             struct ast* id = ast->ternary.left;
             char* func_name = id->binary.right->ident.value;
             dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
-            dict->k->sz = 1;
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(func_name) + 1
@@ -104,8 +114,9 @@ struct dict* get_idents(struct ast* ast) {
             strcpy(k->ident, func_name);
             dict->k->data[0] = k;
 
+            dict->len[0] = sizeof(struct dict_key) + strlen(func_name) + 1;
+
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
-            dict->v->sz = 1;
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
 
@@ -116,6 +127,8 @@ struct dict* get_idents(struct ast* ast) {
 
             v->type = type;
             dict->v->data[0] = v;
+
+            dict->sz = 1;
 
             if(ast->ternary.right) {
                 stack[--sp] = ast->ternary.right;
@@ -134,42 +147,43 @@ struct dict* get_idents(struct ast* ast) {
             is_scope = true;
             [[fallthrough]];
         default:
+            dict = dict_new(0);
             if(is_scope) stack[--sp] = ast;
             switch(ast->type) {
                 case AST_UNARY: {
                     struct dict* a = get_idents(ast->unary.next);
-                    dict_append(dict, a);
+                    if(a && a->sz > 0) dict = dict_append(dict, a);\
+                    else dict_free(a);
                     break;
                 }
                 case AST_BINARY: {
                     struct dict* a = get_idents(ast->binary.left);
-                    if(a->k->sz > 0) dict_append(dict, a);
+                    if(a && a->sz > 0) dict = dict_append(dict, a);
                     else dict_free(a);
 
                     struct dict* b = get_idents(ast->binary.right);
-                    if(b->k->sz > 0) dict_append(dict, b);
+                    if(b && b->sz > 0) dict = dict_append(dict, b);
                     else dict_free(b);
                     break;
                 }
                 case AST_TERNARY:
 _case_ternary: {
                     struct dict* a = get_idents(ast->ternary.left);
-                    if(a->k->sz > 0) dict_append(dict, a);
-                    else dict_free(a);
+                    if(a && a->sz > 0) dict = dict_append(dict, a);
 
                     struct dict* b = get_idents(ast->ternary.center);
-                    if(b->k->sz > 0) dict_append(dict, b);
+                    if(b && b->sz > 0) dict = dict_append(dict, b);
                     else dict_free(b);
 
                     struct dict* c = get_idents(ast->ternary.right);
-                    if(c->k->sz > 0) dict_append(dict, c);
+                    if(c && c->sz > 0) dict = dict_append(dict, c);
                     else dict_free(c);
                     break;
                 }
                 case AST_LIST: {
                     for(size_t i = 0; i < ast->list.sz; i++) {
                         struct dict* a = get_idents(ast->list.list[i]);
-                        if(a->k->sz > 0) dict_append(dict, a);
+                        if(a && a->sz > 0) dict = dict_append(dict, a);
                         else dict_free(a);
                     }
                     break;
@@ -200,9 +214,8 @@ void do_replacements(struct ast* ast) {
             );
             k->scope_top = stack[sp];
             strcpy(k->ident, var_name);
-            struct dict_val* v = dict_get(
-                vars, k,
-                sizeof(struct dict_key) + strlen(k->ident) + 1
+            struct dict_val* v = dict_get(vars, k,
+                sizeof(struct dict_key) + strlen(var_name) + 1
             );
             if(v == NULL) c_error(ast, "Internal error");
             if(k->scope_top->unary.op == OP_PROGRAM) {
@@ -224,9 +237,8 @@ void do_replacements(struct ast* ast) {
             );
             k->scope_top = stack[sp];
             strcpy(k->ident, arg_name);
-            struct dict_val* v = dict_get(
-                vars, k,
-                sizeof(struct dict_key) + strlen(k->ident) + 1
+            struct dict_val* v = dict_get(vars, k,
+                sizeof(struct dict_key) + strlen(arg_name) + 1
             );
             if(v == NULL) c_error(ast, "Internal error");
             if(ast->ternary.right->number.value) {
@@ -253,9 +265,8 @@ void do_replacements(struct ast* ast) {
             );
             k->scope_top = stack[sp];
             strcpy(k->ident, func_name);
-            struct dict_val* v = dict_get(
-                vars, k,
-                sizeof(struct dict_key) + strlen(k->ident) + 1
+            struct dict_val* v = dict_get(vars, k,
+                sizeof(struct dict_key) + strlen(func_name) + 1
             );
             if(v == NULL) c_error(ast, "Internal error");
             v->replacement = func_name;
@@ -324,7 +335,7 @@ enum value do_compile(struct ast* ast) {
             k->scope_top = NULL; // TODO: scope idents
             strcpy(k->ident, ast->ident.value);
             struct dict_val* v = dict_get(vars, k,
-                sizeof(struct dict_key) + strlen(k->ident) + 1
+                sizeof(struct dict_key) + strlen(ast->ident.value) + 1
             );
             if(v && v->replacement) {
                 snprintf(buf, 256, "    mov rax, %s\n", v->replacement);
@@ -397,7 +408,7 @@ enum value do_compile(struct ast* ast) {
                     }
                     do_compile(ast->binary.left);
                     emit("    call rax\n");
-                    for(int i = 0; i < args->list.sz; i++) {
+                    for(size_t i = 0; i < args->list.sz; i++) {
                         emit("    add rsp, 8\n");
                     }
                     break;
@@ -1161,12 +1172,8 @@ enum value do_compile(struct ast* ast) {
 void compile(struct ast* ast) {
     vars = get_idents(ast);
 
-    size_t k_sz = vars->k->sz;
-    size_t v_sz = vars->v->sz;
-    size_t sz = (k_sz < v_sz) ? k_sz : v_sz;
-
     printf("{\n");
-    for(size_t i = 0; i < sz; i++) {
+    for(size_t i = 0; i < vars->sz; i++) {
         struct dict_key* k = vars->k->data[i];
         struct dict_val* v = vars->v->data[i];
         printf("    %s %p(%s): %s\n",
@@ -1180,7 +1187,7 @@ void compile(struct ast* ast) {
     do_replacements(ast);
 
     printf("{\n");
-    for(size_t i = 0; i < sz; i++) {
+    for(size_t i = 0; i < vars->sz; i++) {
         struct dict_key* k = vars->k->data[i];
         struct dict_val* v = vars->v->data[i];
         printf("    %s %p(%s): %s; %s %u \n",
