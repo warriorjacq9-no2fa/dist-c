@@ -170,6 +170,7 @@ struct dict* get_idents(struct ast* ast) {
 _case_ternary: {
                     struct dict* a = get_idents(ast->ternary.left);
                     if(a && a->sz > 0) dict = dict_append(dict, a);
+                    else dict_free(a);
 
                     struct dict* b = get_idents(ast->ternary.center);
                     if(b && b->sz > 0) dict = dict_append(dict, b);
@@ -228,6 +229,8 @@ void do_replacements(struct ast* ast) {
             } else {
                 // TODO: stack variables
             }
+            free(k);
+
             break;
         }
         case OP_ARG: {
@@ -240,6 +243,8 @@ void do_replacements(struct ast* ast) {
             struct dict_val* v = dict_get(vars, k,
                 sizeof(struct dict_key) + strlen(arg_name) + 1
             );
+            free(k);
+
             if(v == NULL) c_error(ast, "Internal error");
             if(ast->ternary.right->number.value) {
                 snprintf(buf, 256, 
@@ -268,6 +273,8 @@ void do_replacements(struct ast* ast) {
             struct dict_val* v = dict_get(vars, k,
                 sizeof(struct dict_key) + strlen(func_name) + 1
             );
+            free(k);
+
             if(v == NULL) c_error(ast, "Internal error");
             v->replacement = func_name;
             v->replacement_type = VAL_PTR;
@@ -1212,4 +1219,6 @@ _start:\
 \
 ");
     fprintf(stderr, "%s", buffer);
+
+    dict_free(vars);
 }

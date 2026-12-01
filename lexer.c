@@ -10,10 +10,10 @@ static size_t line, pos;
 static char* data;
 static size_t data_sz;
 static size_t peek_pos;
-static char* string_val;
+static char string_val[256];
 static char char_val;
 static int num_val;
-static char* ident_val;
+static char ident_val[256];
 
 enum token get_next_token(size_t* pos) {
 top:
@@ -163,14 +163,12 @@ top:
         return TOK_EQUALS;
     }
     if(c == '"') {
-        char buf[2048];
         size_t i = 0;
         while(*pos < data_sz && data[*pos] != '"') {
-            buf[i++] = data[(*pos)++];
+            string_val[i++] = data[(*pos)++];
         }
         if(*pos < data_sz && data[*pos] == '"') {
-            buf[i] = '\0';
-            string_val = strdup(buf);
+            string_val[i] = '\0';
             (*pos)++;
             return TOK_STR;
         }
@@ -198,29 +196,26 @@ top:
         return TOK_NUMBER;
     }
     if(isalpha(c) || c == '_') {
-        char tok[128];
         size_t i = 0;
-        tok[i++] = c;
+        ident_val[i++] = c;
         while(*pos < data_sz &&
             (isalpha(data[*pos]) || isdigit(data[*pos]) || data[*pos] == '_')
         ) {
-            tok[i++] = data[(*pos)++];
+            ident_val[i++] = data[(*pos)++];
         }
-        tok[i] = '\0';
+        ident_val[i] = '\0';
         
-        if(strcmp(tok, "break") == 0) return TOK_BREAK;
-        if(strcmp(tok, "case") == 0) return TOK_CASE;
-        if(strcmp(tok, "default") == 0) return TOK_DEFAULT;
-        if(strcmp(tok, "do") == 0) return TOK_DO;
-        if(strcmp(tok, "else") == 0) return TOK_ELSE;
-        if(strcmp(tok, "for") == 0) return TOK_FOR;
-        if(strcmp(tok, "goto") == 0) return TOK_GOTO;
-        if(strcmp(tok, "if") == 0) return TOK_IF;
-        if(strcmp(tok, "return") == 0) return TOK_RETURN;
-        if(strcmp(tok, "switch") == 0) return TOK_SWITCH;
-        if(strcmp(tok, "while") == 0) return TOK_WHILE;
-
-        ident_val = strdup(tok);
+        if(strcmp(ident_val, "break") == 0) return TOK_BREAK;
+        if(strcmp(ident_val, "case") == 0) return TOK_CASE;
+        if(strcmp(ident_val, "default") == 0) return TOK_DEFAULT;
+        if(strcmp(ident_val, "do") == 0) return TOK_DO;
+        if(strcmp(ident_val, "else") == 0) return TOK_ELSE;
+        if(strcmp(ident_val, "for") == 0) return TOK_FOR;
+        if(strcmp(ident_val, "goto") == 0) return TOK_GOTO;
+        if(strcmp(ident_val, "if") == 0) return TOK_IF;
+        if(strcmp(ident_val, "return") == 0) return TOK_RETURN;
+        if(strcmp(ident_val, "switch") == 0) return TOK_SWITCH;
+        if(strcmp(ident_val, "while") == 0) return TOK_WHILE;
         return TOK_IDENT;
     }
 
@@ -228,7 +223,7 @@ top:
 }
 
 char* lex_get_string() {
-    return string_val;
+    return strdup(string_val);
 }
 
 char lex_get_char() {
@@ -240,7 +235,7 @@ int lex_get_number() {
 }
 
 char* lex_get_ident() {
-    return ident_val;
+    return strdup(ident_val);
 }
 
 size_t get_line(size_t pos) {

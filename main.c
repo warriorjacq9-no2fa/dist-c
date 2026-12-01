@@ -44,5 +44,6 @@ int main(int argc, char* argv[]) {
     struct ast* ast = program();
     ast_print(ast);
     compile(ast);
+    ast_free(ast);
     return 0;
 }
