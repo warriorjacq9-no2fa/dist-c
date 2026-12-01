@@ -1,10 +1,10 @@
 CC = gcc
-CFLAGS = -O0 -Wall -Wextra -g# \
+CFLAGS = -O0 -Wall -Wextra -g \
     -fsanitize=address,undefined \
     -fno-omit-frame-pointer
 
 LD = $(CC)
-LDFLAGS = -O0# \
+LDFLAGS = -O0 \
     -fsanitize=address,undefined \
     -fno-omit-frame-pointer
 LIBS = 

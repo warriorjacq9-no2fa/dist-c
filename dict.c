@@ -40,9 +40,9 @@ void dict_append(struct dict* dest, struct dict* src) {
     free(src);
 }
 
-void* dict_get(struct dict* dict, char* key) {
+void* dict_get(struct dict* dict, void* key, size_t key_len) {
     for(size_t i = 0; i < dict->k->sz; i++) {
-        if(strcmp((char*)dict->k->data[i], key) == 0)
+        if(memcmp(dict->k->data[i], key, key_len) == 0)
             return dict->v->data[i];
     }
     return NULL;
