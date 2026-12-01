@@ -44,7 +44,7 @@ void emit(char* s) {
 struct dict* get_idents(struct ast* ast) {
     /* Push on entering new scope */
     static struct ast* stack[128] = {0};
-    static size_t sp = 127;
+    static size_t sp = 128;
     struct dict* dict = NULL;
     if(
         ast == NULL || ast->type == AST_NUMBER || ast->type == AST_IDENT
@@ -139,7 +139,7 @@ struct dict* get_idents(struct ast* ast) {
             goto _case_ternary;
             break;
         }
-        case OP_FOR:
+        case OP_FOR: // TODO: follow compiler.c's method of handling these (don't use generic default-switch)
         case OP_SWITCH_BODY:
         case OP_STMT_BODY:
         case OP_FUNC_BODY:
@@ -152,7 +152,7 @@ struct dict* get_idents(struct ast* ast) {
             switch(ast->type) {
                 case AST_UNARY: {
                     struct dict* a = get_idents(ast->unary.next);
-                    if(a && a->sz > 0) dict = dict_append(dict, a);\
+                    if(a && a->sz > 0) dict = dict_append(dict, a);
                     else dict_free(a);
                     break;
                 }
@@ -200,7 +200,7 @@ _case_ternary: {
 void do_replacements(struct ast* ast) {
     /* Push on entering new scope */
     static struct ast* stack[128] = {0};
-    static size_t sp = 127;
+    static size_t sp = 128;
     if(
         ast == NULL || ast->type == AST_NUMBER || ast->type == AST_IDENT
         || ast->type == AST_CHR || ast->type == AST_STR
@@ -327,6 +327,9 @@ _case_ternary:
 // TODO: types
 enum value do_compile(struct ast* ast) {
     if(ast == NULL) return VAL_NONE;
+    /* Push on entering new scope */
+    static struct ast* stack[128] = {0};
+    static size_t sp = 128;
     switch(ast->type) {
         case AST_NUMBER: {
             char buf[256];
@@ -339,21 +342,33 @@ enum value do_compile(struct ast* ast) {
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(ast->ident.value) + 1
             );
-            k->scope_top = NULL; // TODO: scope idents
+            k->scope_top = stack[sp];
             strcpy(k->ident, ast->ident.value);
             struct dict_val* v = dict_get(vars, k,
                 sizeof(struct dict_key) + strlen(ast->ident.value) + 1
             );
+            size_t i = sp;
+            while(i < 128 && !(v && v->replacement)) {
+                k->scope_top = stack[i];
+                v = dict_get(vars, k,
+                    sizeof(struct dict_key) + strlen(ast->ident.value) + 1
+                );
+                printf("searched %s %p(%s) at %lu\n",
+                    k->ident, k->scope_top,
+                    op_strings[k->scope_top->unary.op],
+                    i
+                );
+                i++;
+            }
             if(v && v->replacement) {
                 snprintf(buf, 256, "    mov rax, %s\n", v->replacement);
                 emit(buf);
-                return v->replacement_type;
             } else {
-                snprintf(buf, 256, 
-                    "Symbol %s not defined", ast->ident.value
-                );
+                snprintf(buf, 256, "Symbol %s not defined", ast->ident.value);
                 c_error(ast, buf);
             }
+            free(k);
+            return v->replacement_type;
         }
         case AST_CHR: {
             char buf[256];
@@ -1028,6 +1043,8 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_SWITCH: {
+                    struct ast* body = ast->binary.right;
+                    stack[--sp] = body;
                     enum value v = do_compile(ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
@@ -1040,7 +1057,6 @@ enum value do_compile(struct ast* ast) {
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    struct ast* body = ast->binary.right;
                     char buf[256];
                     for(size_t i = 0; i < body->list.sz; i++) {
                         struct ast* elem = body->list.list[i];
@@ -1075,6 +1091,7 @@ enum value do_compile(struct ast* ast) {
                                 break;
                         }
                     }
+                    sp++;
                     break;
                 }
                 case OP_RETURN: {
@@ -1107,6 +1124,7 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_FOR: {
+                    stack[--sp] = ast;
                     struct ast* clause = ast->binary.left;
                     
                     do_compile(clause->ternary.left);
@@ -1129,6 +1147,7 @@ enum value do_compile(struct ast* ast) {
 
                     snprintf(buf, 256, "_end_for_%p:\n", ast);
                     emit(buf);
+                    sp++;
                     break;
                 }
                 case OP_DO_WHILE: {
@@ -1148,8 +1167,10 @@ enum value do_compile(struct ast* ast) {
                 case OP_STMT_BODY:
                 case OP_FUNC_BODY:
                 case OP_PROGRAM:
+                    stack[--sp] = ast;
                     for(size_t i = 0; i < ast->list.sz; i++)
                         do_compile(ast->list.list[i]);
+                    sp++;
                     break;
 
                 case OP_FUNC_PROTO: {
