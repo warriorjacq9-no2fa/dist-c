@@ -1101,8 +1101,10 @@ enum value do_compile(struct ast* ast) {
                         emit(buf);
                         emit("push rbp\n");
                         emit("mov rbp, rsp\n");
+                        stack[--sp] = body;
                         for(size_t i = 0; i < body->list.sz; i++)
                             do_compile(body->list.list[i]);
+                        sp++;
                     }
                     break;
                 }
