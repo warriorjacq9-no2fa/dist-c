@@ -74,14 +74,14 @@ struct dict* get_idents(struct ast* ast) {
             v->type = strdup(ast->ternary.left->unary.next->ident.value);
             if(ast->ternary.right->number.value) { // Argument array
                 snprintf(buf, 256, 
-                    "rbp - %lu",
+                    "rbp + %lu",
                     16 // TODO: track argument location
                 );
                 v->replacement = strdup(buf);
                 v->replacement_type = VAL_PTR;
             } else {
                 snprintf(buf, 256, 
-                    "[rbp - %lu]",
+                    "[rbp + %lu]",
                     16 // TODO: track argument location
                 );
                 v->replacement = strdup(buf);
@@ -121,7 +121,7 @@ struct dict* get_idents(struct ast* ast) {
                 emit(buf);
             } else {
                 snprintf(buf, 256, 
-                    "[rbp + %lu]",
+                    "[rbp - %lu]",
                     16 // TODO: allocation
                 );
                 v->replacement = strdup(buf);
