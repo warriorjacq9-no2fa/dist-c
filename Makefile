@@ -23,9 +23,9 @@ all: main
 
 test: main
 	./main test.dc 2>out.asm 1>out.log
-	nasm -felf64 out.asm -o out.o
+	nasm -f elf64 -F dwarf -g out.asm -o out.o
 	ld out.o -o out
-	- ./out
+	- ./out $(ARG)
 
 main: $(OBJS)
 	$(LD) $(LDFLAGS) $^ -o $@ $(LIBS)

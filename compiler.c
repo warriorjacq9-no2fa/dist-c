@@ -393,17 +393,7 @@ enum value do_compile(struct ast* ast) {
                 }
                 case OP_ARRAY_DEREF: {
                     enum value v = do_compile(ast->binary.left);
-                    switch(v) {
-                        case VAL_LITERAL:
-                            emit("    push rax\n");
-                            break;
-                        case VAL_PTR:
-                            emit("    push [rax]\n");
-                            break;
-                        default:
-                            c_error(ast, "Expected lvalue");
-                            break;
-                    }
+                    emit("    push rax\n");
                     v = do_compile(ast->binary.right);
                     switch(v) {
                         case VAL_LITERAL:
@@ -498,7 +488,7 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_REF:
-                    break;
+                    break; // TODO: ref
                 case OP_MUL: {
                     enum value v = do_compile(ast->binary.left);
                     switch(v) {
@@ -513,18 +503,9 @@ enum value do_compile(struct ast* ast) {
                             break;
                     }
                     v = do_compile(ast->binary.right);
+                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
                     emit("    pop rcx\n");
-                    switch(v) {
-                        case VAL_LITERAL:
-                            emit("    mul rcx\n");
-                            break;
-                        case VAL_PTR:
-                            emit("    mul [rcx]\n");
-                            break;
-                        default:
-                            c_error(ast, "Expected rvalue");
-                            break;
-                    }
+                    emit("    mul rcx\n");
                     break;
                 }
                 case OP_DIV: {
