@@ -68,6 +68,114 @@ size_t get_n_stack_vars(struct ast* ast) {
     else return 0;
 }
 
+int64_t static_eval(struct ast* ast) {
+    if(ast == NULL) return 0;
+    switch(ast->type) {
+        case AST_NUMBER:
+            return ast->number.value;
+        case AST_IDENT:
+            goto _err;
+        case AST_CHR:
+            return (int)ast->chr.value;
+        case AST_STR:
+            return 0; // TODO: strings
+        default:
+            switch(ast->unary.op) {
+                case OP_POST_INC:
+                    return static_eval(ast->unary.next) + 1;
+                case OP_POST_DEC:
+                    return static_eval(ast->unary.next) - 1;
+                case OP_CALL:
+                case OP_CALL_ARGS:
+                case OP_ARRAY_DEREF:
+                    goto _err;
+                case OP_PRE_INC: // TODO: proper pre inc and dec
+                    return static_eval(ast->unary.next) + 1;
+                case OP_PRE_DEC:
+                    return static_eval(ast->unary.next) - 1;
+                case OP_UNARY_PLUS:
+                    return static_eval(ast->unary.next);
+                case OP_UNARY_MINUS:
+                    return -static_eval(ast->unary.next);
+                case OP_BOOLINV:
+                    return !static_eval(ast->unary.next);
+                case OP_LOGINV:
+                    return ~static_eval(ast->unary.next);
+                case OP_TYPECAST: return 0; // TODO: types
+                case OP_DEREF:
+                case OP_REF:
+                    goto _err;
+                case OP_MUL:
+                    return static_eval(ast->binary.left) *
+                        static_eval(ast->binary.right);
+                case OP_DIV:
+                    return static_eval(ast->binary.left) /
+                        static_eval(ast->binary.right);
+                case OP_MOD:
+                    return static_eval(ast->binary.left) %
+                        static_eval(ast->binary.right);
+                case OP_ADD:
+                    return static_eval(ast->binary.left) +
+                        static_eval(ast->binary.right);
+                case OP_SUB:
+                    return static_eval(ast->binary.left) -
+                        static_eval(ast->binary.right);
+                case OP_LSHIFT:
+                    return static_eval(ast->binary.left) <<
+                        static_eval(ast->binary.right);
+                case OP_RSHIFT:
+                    return static_eval(ast->binary.left) >>
+                        static_eval(ast->binary.right);
+                case OP_LESS:
+                    return static_eval(ast->binary.left) <
+                        static_eval(ast->binary.right);
+                case OP_LEQ:
+                    return static_eval(ast->binary.left) <=
+                        static_eval(ast->binary.right);
+                case OP_GREATER:
+                    return static_eval(ast->binary.left) >
+                        static_eval(ast->binary.right);
+                case OP_GEQ:
+                    return static_eval(ast->binary.left) >=
+                        static_eval(ast->binary.right);
+                case OP_EQUALTO:
+                    return static_eval(ast->binary.left) ==
+                        static_eval(ast->binary.right);
+                case OP_NEQ:
+                    return static_eval(ast->binary.left) !=
+                        static_eval(ast->binary.right);
+                case OP_AND:
+                    return static_eval(ast->binary.left) &
+                        static_eval(ast->binary.right);
+                case OP_XOR:
+                    return static_eval(ast->binary.left) ^
+                        static_eval(ast->binary.right);
+                case OP_OR:
+                    return static_eval(ast->binary.left) |
+                        static_eval(ast->binary.right);
+                case OP_BOOLAND:
+                    return static_eval(ast->binary.left) &&
+                        static_eval(ast->binary.right);
+                case OP_BOOLOR:
+                    return static_eval(ast->binary.left) ||
+                        static_eval(ast->binary.right);
+                case OP_TERNARY:
+                    if(static_eval(ast->ternary.left))
+                        return static_eval(ast->ternary.center);
+                    else
+                        return static_eval(ast->ternary.right);
+                case OP_ASSIGN: goto _err;
+                case OP_COMMA:
+                    static_eval(ast->binary.left);
+                    return static_eval(ast->binary.right);
+                default: goto _err;
+            }
+    }
+_err:
+    ast_print(ast);
+    c_error(ast, "Value must be known at compile time\n");
+}
+
 /* Returns dict with keys as identifiers and values as struct scoped_type* */
 struct dict* get_idents(struct ast* ast) {
     /* Push on entering new scope */
@@ -110,10 +218,12 @@ struct dict* get_idents(struct ast* ast) {
             dict->sz = 1;
             break;
         }
-        case OP_VAR_PROTO: {
+        case OP_VAR: {
             dict = dict_new(1);
 
-            char* var_name = ast->binary.right->ident.value;
+            struct ast* proto = ast->binary.left;
+
+            char* var_name = proto->binary.right->ident.value;
             dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
@@ -128,16 +238,23 @@ struct dict* get_idents(struct ast* ast) {
             dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
-            v->type = strdup(ast->binary.left->unary.next->ident.value);
+            v->type = strdup(proto->binary.left->unary.next->ident.value);
             if(k->scope_top->unary.op == OP_PROGRAM) {
                 snprintf(buf, 256, 
                     "[rel %s]",
                     var_name
                 );
                 v->replacement = strdup(buf);
-                snprintf(buf, 256,
-                    "%s: dq 0\n", var_name
-                );
+                if(ast->binary.right) {
+                    snprintf(buf, 256,
+                        "%s: dq %d\n", var_name,
+                        static_eval(ast->binary.right->binary.right)
+                    );
+                } else {
+                    snprintf(buf, 256,
+                        "%s: dq 0\n", var_name
+                    );
+                }
                 emit(buf);
             } else {
                 size_t i = sp;
@@ -228,8 +345,7 @@ struct dict* get_idents(struct ast* ast) {
             else dict_free(c);
             sp++;
             break;
-        
-        case OP_VAR:
+
         case OP_WHILE:
         case OP_SWITCH:
         case OP_FOR:
@@ -1137,7 +1253,10 @@ enum value do_compile(struct ast* ast) {
 
                 case OP_VAR: {
                     struct ast* body = ast->binary.right;
-                    if(body && body->binary.right) {
+                    if(
+                        body && body->binary.right &&
+                        stack[sp]->unary.op != OP_PROGRAM
+                    ) {
                         enum value v = do_compile(body->binary.right);
                         if(v == VAL_PTR) emit("    mov rax, [rax]\n");
                         char buf[256];
