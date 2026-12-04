@@ -50,7 +50,6 @@ struct dict* get_idents(struct ast* ast) {
         ast == NULL || ast->type == AST_NUMBER || ast->type == AST_IDENT
         || ast->type == AST_CHR || ast->type == AST_STR
     ) return dict;
-    bool is_scope = false;
     char buf[256];
     switch(ast->unary.op) {
         case OP_ARG: {
@@ -183,7 +182,9 @@ struct dict* get_idents(struct ast* ast) {
 
             break;
         }
-        case OP_FOR:
+
+        case OP_IF:
+        case OP_FOR_CLAUSE:
         // Ternary
             dict = dict_new(0);
             stack[--sp] = ast;
@@ -202,6 +203,10 @@ struct dict* get_idents(struct ast* ast) {
             break;
         
         case OP_VAR:
+        case OP_WHILE:
+        case OP_SWITCH:
+        case OP_FOR:
+        case OP_DO_WHILE:
         // Binary
             dict = dict_new(0);
             struct dict* d = get_idents(ast->binary.left);
@@ -237,6 +242,8 @@ struct dict* get_idents(struct ast* ast) {
             }
             sp++;
             break;
+
+        default: break;
     }
     return dict;
 }
@@ -1133,16 +1140,17 @@ void compile(struct ast* ast) {
     printf("}\n");
 
     do_compile(ast);
+    fflush(stdout);
 
     fprintf(stderr, "\
-section .text\
-global _start\
-_start:\
-    call main\
-    mov rdi, rax\
-    mov rax, 60\
-    syscall\
-\
+section .text\n\
+global _start\n\
+_start:\n\
+    call main\n\
+    mov rdi, rax\n\
+    mov rax, 60\n\
+    syscall\n\
+\n\
 ");
     fprintf(stderr, "%s", buffer);
 
