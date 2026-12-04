@@ -121,11 +121,11 @@ struct dict* get_idents(struct ast* ast) {
                 emit(buf);
             } else {
                 snprintf(buf, 256, 
-                    "[rbp - %lu]",
+                    "rbp - %lu",
                     16 // TODO: allocation
                 );
                 v->replacement = strdup(buf);
-                v->replacement_type = VAL_LITERAL;
+                v->replacement_type = VAL_PTR;
             }
 
             dict->v->data[0] = v;
