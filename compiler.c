@@ -39,6 +39,35 @@ void emit(char* s) {
     exit(1);
 }
 
+static struct dict* stack_vars;
+
+size_t alloc_stack_var(struct ast* ast) {
+    if(ast->unary.op != OP_FUNC_BODY)
+        c_error(ast, "Internal error: alloc_stack_var");
+
+    if(stack_vars == NULL) stack_vars = dict_new(0);
+    size_t* s = dict_get(stack_vars, ast, sizeof(struct ast));
+    if(s) {
+        *s += 8;
+        return *s;
+    } else {
+        struct dict* append = dict_new(1);
+        append->k->data[0] = ast;
+        size_t* val = malloc(sizeof(size_t));
+        *val = 8;
+        append->v->data[0] = val;
+        append->len[0] = sizeof(struct ast);
+        stack_vars = dict_append(stack_vars, append);
+        return *val;
+    }
+}
+
+size_t get_n_stack_vars(struct ast* ast) {
+    size_t* s = dict_get(stack_vars, ast, sizeof(struct ast));
+    if(s) return *s / 8;
+    else return 0;
+}
+
 /* Returns dict with keys as identifiers and values as struct scoped_type* */
 struct dict* get_idents(struct ast* ast) {
     /* Push on entering new scope */
@@ -111,9 +140,13 @@ struct dict* get_idents(struct ast* ast) {
                 );
                 emit(buf);
             } else {
+                size_t i = sp;
+                while(i < 128 && stack[i]->unary.op != OP_FUNC_BODY) i++;
+                if(i == 128) c_error(ast, "Internal error: get_idents\n");
+
                 snprintf(buf, 256, 
                     "[rbp - %lu]",
-                    16 // TODO: allocation
+                    alloc_stack_var(stack[i])
                 );
                 v->replacement = strdup(buf);
             }
@@ -1102,6 +1135,12 @@ enum value do_compile(struct ast* ast) {
                         emit(buf);
                         emit("push rbp\n");
                         emit("mov rbp, rsp\n");
+                        size_t n_vars = get_n_stack_vars(body);
+                        if(n_vars > 0) {
+                            snprintf(buf, 256, "sub rsp, %lu\n", n_vars * 8);
+                            emit(buf);
+                        }
+
                         stack[--sp] = body;
                         for(size_t i = 0; i < body->list.sz; i++)
                             do_compile(body->list.list[i]);
