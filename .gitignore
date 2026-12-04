@@ -1,4 +1,6 @@
 *.o
-main
 *.ast
 *.asm
+*.log
+main
+out

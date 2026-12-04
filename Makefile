@@ -17,9 +17,15 @@ dict.o \
 compiler.o \
 main.o
 
-.PHONY: all clean
+.PHONY: all test clean
 
 all: main
+
+test: main
+	./main test.dc 2>out.asm 1>out.log
+	nasm -felf64 out.asm -o out.o
+	ld out.o -o out
+	- ./out
 
 main: $(OBJS)
 	$(LD) $(LDFLAGS) $^ -o $@ $(LIBS)
@@ -28,4 +34,4 @@ main: $(OBJS)
 	$(CC) $(CFLAGS) -c $^ -o $@
 
 clean:
-	rm -rf $(OBJS) main
+	rm -rf $(OBJS) main out out.o out.asm out.log
