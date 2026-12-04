@@ -22,7 +22,6 @@ struct dict_key {
 struct dict_val {
     char* type;
     char* replacement;
-    enum value replacement_type;
 };
 
 static struct dict* vars;
@@ -76,7 +75,6 @@ struct dict* get_idents(struct ast* ast) {
                 16 // TODO: track argument location
             );
             v->replacement = strdup(buf);
-            v->replacement_type = VAL_PTR;
 
             dict->v->data[0] = v;
 
@@ -108,7 +106,6 @@ struct dict* get_idents(struct ast* ast) {
                     var_name
                 );
                 v->replacement = strdup(buf);
-                v->replacement_type = VAL_PTR;
                 snprintf(buf, 256,
                     "%s: dq 0\n", var_name
                 );
@@ -119,7 +116,6 @@ struct dict* get_idents(struct ast* ast) {
                     16 // TODO: allocation
                 );
                 v->replacement = strdup(buf);
-                v->replacement_type = VAL_PTR;
             }
 
             dict->v->data[0] = v;
@@ -159,7 +155,6 @@ struct dict* get_idents(struct ast* ast) {
                 func_name
             );
             v->replacement = strdup(buf);
-            v->replacement_type = VAL_PTR;
 
             dict->v->data[0] = v;
 
@@ -1129,11 +1124,11 @@ void compile(struct ast* ast) {
     for(size_t i = 0; i < vars->sz; i++) {
         struct dict_key* k = vars->k->data[i];
         struct dict_val* v = vars->v->data[i];
-        printf("    %s %p(%s): %s; %s %u \n",
+        printf("    %s %p(%s): %s; %s \n",
             k->ident, k->scope_top,
             op_strings[k->scope_top->unary.op],
             v->type,
-            v->replacement, v->replacement_type
+            v->replacement
         );
     }
     printf("}\n");
