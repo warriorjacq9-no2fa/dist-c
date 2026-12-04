@@ -71,21 +71,12 @@ struct dict* get_idents(struct ast* ast) {
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->ternary.left->unary.next->ident.value);
-            if(ast->ternary.right->number.value) { // Argument array
-                snprintf(buf, 256, 
-                    "rbp + %lu",
-                    16 // TODO: track argument location
-                );
-                v->replacement = strdup(buf);
-                v->replacement_type = VAL_PTR;
-            } else {
-                snprintf(buf, 256, 
-                    "[rbp + %lu]",
-                    16 // TODO: track argument location
-                );
-                v->replacement = strdup(buf);
-                v->replacement_type = VAL_LITERAL;
-            }
+            snprintf(buf, 256, 
+                "[rbp + %lu]",
+                16 // TODO: track argument location
+            );
+            v->replacement = strdup(buf);
+            v->replacement_type = VAL_PTR;
 
             dict->v->data[0] = v;
 
@@ -112,7 +103,11 @@ struct dict* get_idents(struct ast* ast) {
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->binary.left->unary.next->ident.value);
             if(k->scope_top->unary.op == OP_PROGRAM) {
-                v->replacement = strdup(var_name);
+                snprintf(buf, 256, 
+                    "[rel %s]",
+                    var_name
+                );
+                v->replacement = strdup(buf);
                 v->replacement_type = VAL_PTR;
                 snprintf(buf, 256,
                     "%s: dq 0\n", var_name
@@ -120,7 +115,7 @@ struct dict* get_idents(struct ast* ast) {
                 emit(buf);
             } else {
                 snprintf(buf, 256, 
-                    "rbp - %lu",
+                    "[rbp - %lu]",
                     16 // TODO: allocation
                 );
                 v->replacement = strdup(buf);
@@ -159,7 +154,11 @@ struct dict* get_idents(struct ast* ast) {
             snprintf(type, len + 3, "f:%s", original);
 
             v->type = type;
-            v->replacement = strdup(func_name);
+            snprintf(buf, 256, 
+                "[rel %s]",
+                func_name
+            );
+            v->replacement = strdup(buf);
             v->replacement_type = VAL_PTR;
 
             dict->v->data[0] = v;
@@ -285,14 +284,14 @@ enum value do_compile(struct ast* ast) {
                 i++;
             }
             if(v && v->replacement) {
-                snprintf(buf, 256, "    mov rax, %s\n", v->replacement);
+                snprintf(buf, 256, "    lea rax, %s\n", v->replacement);
                 emit(buf);
             } else {
                 snprintf(buf, 256, "Symbol %s not defined", ast->ident.value);
                 c_error(ast, buf);
             }
             free(k);
-            return v->replacement_type;
+            return VAL_PTR;
         }
         case AST_CHR: {
             char buf[256];
@@ -924,7 +923,7 @@ enum value do_compile(struct ast* ast) {
                     if(v == VAL_PTR) emit("    mov rax, [rax]\n");
                     emit("    test rax, rax\n");
                     emit("    setnz al\n");
-                    emit("    pop bl\n");
+                    emit("    pop rbx\n");
                     emit("    or al, bl\n");
                     emit("    movzx rax, al\n");
                     break;
