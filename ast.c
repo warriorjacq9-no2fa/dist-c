@@ -98,6 +98,7 @@ void ast_free(struct ast* ast) {
             for(size_t i = 0; i < ast->list.sz; i++) {
                 ast_free(ast->list.list[i]);
             }
+            free(ast->list.list);
             break;
     }
 

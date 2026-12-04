@@ -112,7 +112,7 @@ struct dict* get_idents(struct ast* ast) {
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->binary.left->unary.next->ident.value);
             if(k->scope_top->unary.op == OP_PROGRAM) {
-                v->replacement = var_name;
+                v->replacement = strdup(var_name);
                 v->replacement_type = VAL_PTR;
                 snprintf(buf, 256,
                     "%s: dq 0\n", var_name
@@ -159,7 +159,7 @@ struct dict* get_idents(struct ast* ast) {
             snprintf(type, len + 3, "f:%s", original);
 
             v->type = type;
-            v->replacement = func_name;
+            v->replacement = strdup(func_name);
             v->replacement_type = VAL_PTR;
 
             dict->v->data[0] = v;
@@ -1153,6 +1153,12 @@ _start:\n\
 \n\
 ");
     fprintf(stderr, "%s", buffer);
+
+    for(size_t i = 0; i < vars->sz; i++) {
+        struct dict_val* v = vars->v->data[i];
+        free(v->type);
+        free(v->replacement);
+    }
 
     dict_free(vars);
 }
