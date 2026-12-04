@@ -275,6 +275,32 @@ struct dict* get_idents(struct ast* ast) {
     return dict;
 }
 
+char* get_replacement(struct ast** stack, size_t sp, char* ident) {
+    struct dict_key* k = malloc(sizeof(struct dict_key) +
+        strlen(ident) + 1
+    );
+    k->scope_top = stack[sp];
+    strcpy(k->ident, ident);
+    struct dict_val* v = dict_get(vars, k,
+        sizeof(struct dict_key) + strlen(ident) + 1
+    );
+    size_t i = sp;
+    while(i < 128 && !(v && v->replacement)) {
+        k->scope_top = stack[i];
+        v = dict_get(vars, k,
+            sizeof(struct dict_key) + strlen(ident) + 1
+        );
+        printf("searched %s %p(%s) at %lu\n",
+            k->ident, k->scope_top,
+            op_strings[k->scope_top->unary.op],
+            i
+        );
+        i++;
+    }
+    free(k);
+    return v->replacement;
+}
+
 // TODO: types
 enum value do_compile(struct ast* ast) {
     if(ast == NULL) return VAL_NONE;
@@ -289,36 +315,15 @@ enum value do_compile(struct ast* ast) {
             return VAL_LITERAL;
         }
         case AST_IDENT: {
+            char* replacement = get_replacement(stack, sp, ast->ident.value);
             char buf[256];
-            struct dict_key* k = malloc(sizeof(struct dict_key) +
-                strlen(ast->ident.value) + 1
-            );
-            k->scope_top = stack[sp];
-            strcpy(k->ident, ast->ident.value);
-            struct dict_val* v = dict_get(vars, k,
-                sizeof(struct dict_key) + strlen(ast->ident.value) + 1
-            );
-            size_t i = sp;
-            while(i < 128 && !(v && v->replacement)) {
-                k->scope_top = stack[i];
-                v = dict_get(vars, k,
-                    sizeof(struct dict_key) + strlen(ast->ident.value) + 1
-                );
-                printf("searched %s %p(%s) at %lu\n",
-                    k->ident, k->scope_top,
-                    op_strings[k->scope_top->unary.op],
-                    i
-                );
-                i++;
-            }
-            if(v && v->replacement) {
-                snprintf(buf, 256, "    lea rax, %s\n", v->replacement);
+            if(replacement) {
+                snprintf(buf, 256, "    lea rax, %s\n", replacement);
                 emit(buf);
             } else {
                 snprintf(buf, 256, "Symbol %s not defined", ast->ident.value);
                 c_error(ast, buf);
             }
-            free(k);
             return VAL_PTR;
         }
         case AST_CHR: {
@@ -1145,6 +1150,20 @@ enum value do_compile(struct ast* ast) {
                         for(size_t i = 0; i < body->list.sz; i++)
                             do_compile(body->list.list[i]);
                         sp++;
+                    }
+                    break;
+                }
+
+                case OP_VAR: {
+                    struct ast* body = ast->binary.right;
+                    if(body && body->binary.right) {
+                        enum value v = do_compile(body->binary.right);
+                        if(v == VAL_PTR) emit("    mov rax, [rax]\n");
+                        char buf[256];
+                        snprintf(buf, 256,"    mov %s, rax\n",
+                            get_replacement(stack, sp, ast->binary.left->binary.right->ident.value)
+                        );
+                        emit(buf);
                     }
                     break;
                 }
