@@ -94,7 +94,7 @@ enum op {
     OP_FUNC_ID,
     OP_VAR_PROTO,
     OP_VAR_BODY,
-    OP_VAR,
+    OP_VAR_ID,
 /* program */
     OP_PROGRAM,
 

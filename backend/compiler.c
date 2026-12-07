@@ -225,7 +225,7 @@ struct dict* get_idents(struct compiler* c, struct ast* ast) {
             dict->sz = 1;
             break;
         }
-        case OP_VAR: {
+        case OP_VAR_PROTO: {
             dict = dict_new(1);
 
             struct ast* proto = ast->binary.left;
@@ -1253,7 +1253,7 @@ enum value do_compile(struct compiler* c, struct ast* ast) {
                     break;
                 }
 
-                case OP_VAR: {
+                case OP_VAR_PROTO: {
                     struct ast* body = ast->binary.right;
                     if(
                         body && body->binary.right &&

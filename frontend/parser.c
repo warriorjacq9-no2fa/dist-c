@@ -1010,11 +1010,16 @@ struct ast* var_decl() {
         val = expr();
     }
 
-    struct ast* proto = make_ast();
-    proto->type = AST_BINARY;
-    proto->binary.op = OP_VAR_PROTO;
-    proto->binary.left = t;
-    proto->binary.right = id;
+    struct ast* var_id = make_ast();
+    var_id->type = AST_BINARY;
+    var_id->binary.op = OP_VAR_ID;
+    var_id->binary.left = t;
+    var_id->binary.right = id;
+        
+    struct ast* new = make_ast();
+    new->type = AST_BINARY;
+    new->binary.op = OP_VAR_PROTO;
+    new->binary.left = var_id;
 
     if(arr || val) {
         struct ast* body = make_ast();
@@ -1022,15 +1027,9 @@ struct ast* var_decl() {
         body->binary.op = OP_VAR_BODY;
         body->binary.left = arr;
         body->binary.right = val;
-        
-        struct ast* new = make_ast();
-        new->type = AST_BINARY;
-        new->binary.op = OP_VAR;
-        new->binary.left = proto;
         new->binary.right = body;
-        return new;
     }
-    return proto;
+    return new;
 }
 
 struct ast* parse_for() {
@@ -1224,16 +1223,16 @@ struct ast* decl() {
             val = expr();
         }
 
-        struct ast* proto = make_ast();
-        proto->type = AST_BINARY;
-        proto->binary.op = OP_VAR_PROTO;
-        proto->binary.left = t;
-        proto->binary.right = id;
+        struct ast* var_id = make_ast();
+        var_id->type = AST_BINARY;
+        var_id->binary.op = OP_VAR_ID;
+        var_id->binary.left = t;
+        var_id->binary.right = id;
             
         struct ast* new = make_ast();
         new->type = AST_BINARY;
-        new->binary.op = OP_VAR;
-        new->binary.left = proto;
+        new->binary.op = OP_VAR_PROTO;
+        new->binary.left = var_id;
 
         if(arr || val) {
             struct ast* body = make_ast();
