@@ -68,6 +68,29 @@ size_t get_n_stack_vars(struct ast* ast) {
     else return 0;
 }
 
+
+static struct dict* args;
+
+size_t alloc_arg(struct ast* ast) {
+    if(ast->unary.op != OP_FUNC_BODY)
+        c_error(ast, "Internal error: alloc_arg");
+    if(args == NULL) args = dict_new(0);
+    size_t* s = dict_get(args, ast, sizeof(struct ast));
+    if(s) {
+        *s += 8;
+        return *s;
+    } else {
+        struct dict* append = dict_new(1);
+        append->k->data[0] = ast;
+        size_t* val = malloc(sizeof(size_t));
+        *val = 16;
+        append->v->data[0] = val;
+        append->len[0] = sizeof(struct ast);
+        args = dict_append(args, append);
+        return *val;
+    }
+}
+
 int64_t static_eval(struct ast* ast) {
     if(ast == NULL) return 0;
     switch(ast->type) {
@@ -209,7 +232,7 @@ struct dict* get_idents(struct ast* ast) {
             v->type = strdup(ast->ternary.left->unary.next->ident.value);
             snprintf(buf, 256, 
                 "[rbp + %lu]",
-                16 // TODO: track argument location
+                alloc_arg(stack[sp])
             );
             v->replacement = strdup(buf);
 
