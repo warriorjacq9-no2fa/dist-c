@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +19,13 @@ void dict_free(struct dict* dict) {
     for(size_t i = 0; i < dict->sz; i++) free(dict->k->data[i]);
     for(size_t i = 0; i < dict->sz; i++) free(dict->v->data[i]);
 
+    free(dict->k);
+    free(dict->v);
+    free(dict);
+}
+
+void dict_shallow_free(struct dict* dict) {
+    if(dict == NULL) return;
     free(dict->k);
     free(dict->v);
     free(dict);

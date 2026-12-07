@@ -1,12 +1,10 @@
-#include "../frontend/ast.h"
+#include "compiler.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include "dict.h"
-
-#define BUFFER_SZ 1048576
 
 enum value {
     VAL_NONE,
@@ -24,13 +22,9 @@ struct dict_val {
     char* replacement;
 };
 
-static struct dict* vars;
-static char buffer[BUFFER_SZ];
-static size_t buf_idx = 0;
-
-void emit(char* s) {
-    snprintf(&buffer[buf_idx], BUFFER_SZ - buf_idx, "%s", s);
-    buf_idx += strlen(s);
+void emit(struct compiler* c, char* s) {
+    snprintf(&c->buffer[c->buf_idx], BUFFER_SZ - c->buf_idx, "%s", s);
+    c->buf_idx += strlen(s);
 }
 
 [[noreturn]] void c_error(struct ast* ast, char* msg) {
@@ -39,14 +33,11 @@ void emit(char* s) {
     exit(1);
 }
 
-static struct dict* stack_vars;
-
-size_t alloc_stack_var(struct ast* ast) {
+size_t alloc_stack_var(struct compiler* c, struct ast* ast) {
     if(ast->unary.op != OP_FUNC_BODY)
         c_error(ast, "Internal error: alloc_stack_var");
 
-    if(stack_vars == NULL) stack_vars = dict_new(0);
-    size_t* s = dict_get(stack_vars, ast, sizeof(struct ast));
+    size_t* s = dict_get(c->stack_vars, ast, sizeof(struct ast));
     if(s) {
         *s += 8;
         return *s;
@@ -57,25 +48,22 @@ size_t alloc_stack_var(struct ast* ast) {
         *val = 8;
         append->v->data[0] = val;
         append->len[0] = sizeof(struct ast);
-        stack_vars = dict_append(stack_vars, append);
+        c->stack_vars = dict_append(c->stack_vars, append);
         return *val;
     }
 }
 
-size_t get_n_stack_vars(struct ast* ast) {
-    size_t* s = dict_get(stack_vars, ast, sizeof(struct ast));
+size_t get_n_stack_vars(struct compiler* c, struct ast* ast) {
+    size_t* s = dict_get(c->stack_vars, ast, sizeof(struct ast));
     if(s) return *s / 8;
     else return 0;
 }
 
-
-static struct dict* args;
-
-size_t alloc_arg(struct ast* ast) {
+size_t alloc_arg(struct compiler* c, struct ast* ast) {
     if(ast->unary.op != OP_FUNC_BODY)
         c_error(ast, "Internal error: alloc_arg");
-    if(args == NULL) args = dict_new(0);
-    size_t* s = dict_get(args, ast, sizeof(struct ast));
+
+    size_t* s = dict_get(c->args, ast, sizeof(struct ast));
     if(s) {
         *s += 8;
         return *s;
@@ -86,7 +74,7 @@ size_t alloc_arg(struct ast* ast) {
         *val = 16;
         append->v->data[0] = val;
         append->len[0] = sizeof(struct ast);
-        args = dict_append(args, append);
+        c->args = dict_append(c->args, append);
         return *val;
     }
 }
@@ -199,8 +187,7 @@ _err:
     c_error(ast, "Value must be known at compile time\n");
 }
 
-/* Returns dict with keys as identifiers and values as struct scoped_type* */
-struct dict* get_idents(struct ast* ast) {
+struct dict* get_idents(struct compiler* c, struct ast* ast) {
     /* Push on entering new scope */
     static struct ast* stack[128] = {0};
     static size_t sp = 128;
@@ -215,7 +202,6 @@ struct dict* get_idents(struct ast* ast) {
             dict = dict_new(1);
 
             char* arg_name = ast->ternary.center->ident.value;
-            dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(arg_name) + 1
@@ -226,13 +212,11 @@ struct dict* get_idents(struct ast* ast) {
 
             dict->len[0] = sizeof(struct dict_key) + strlen(arg_name) + 1;
 
-            dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
-
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(ast->ternary.left->unary.next->ident.value);
             snprintf(buf, 256, 
                 "[rbp + %lu]",
-                alloc_arg(stack[sp])
+                alloc_arg(c, stack[sp])
             );
             v->replacement = strdup(buf);
 
@@ -247,7 +231,6 @@ struct dict* get_idents(struct ast* ast) {
             struct ast* proto = ast->binary.left;
 
             char* var_name = proto->binary.right->ident.value;
-            dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(var_name)+ 1
@@ -257,8 +240,6 @@ struct dict* get_idents(struct ast* ast) {
             dict->k->data[0] = k;
 
             dict->len[0] = sizeof(struct dict_key) + strlen(var_name) + 1;
-
-            dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
             v->type = strdup(proto->binary.left->unary.next->ident.value);
@@ -270,7 +251,7 @@ struct dict* get_idents(struct ast* ast) {
                 v->replacement = strdup(buf);
                 if(ast->binary.right) {
                     snprintf(buf, 256,
-                        "%s: dq %d\n", var_name,
+                        "%s: dq %ld\n", var_name,
                         static_eval(ast->binary.right->binary.right)
                     );
                 } else {
@@ -278,7 +259,7 @@ struct dict* get_idents(struct ast* ast) {
                         "%s: dq 0\n", var_name
                     );
                 }
-                emit(buf);
+                emit(c, buf);
             } else {
                 size_t i = sp;
                 while(i < 128 && stack[i]->unary.op != OP_FUNC_BODY) i++;
@@ -286,7 +267,7 @@ struct dict* get_idents(struct ast* ast) {
 
                 snprintf(buf, 256, 
                     "[rbp - %lu]",
-                    alloc_stack_var(stack[i])
+                    alloc_stack_var(c, stack[i])
                 );
                 v->replacement = strdup(buf);
             }
@@ -302,7 +283,6 @@ struct dict* get_idents(struct ast* ast) {
 
             struct ast* id = ast->ternary.left;
             char* func_name = id->binary.right->ident.value;
-            dict->k = realloc(dict->k, sizeof(struct array) + sizeof(void*));
 
             struct dict_key* k = malloc(sizeof(struct dict_key) +
                 strlen(func_name) + 1
@@ -312,8 +292,6 @@ struct dict* get_idents(struct ast* ast) {
             dict->k->data[0] = k;
 
             dict->len[0] = sizeof(struct dict_key) + strlen(func_name) + 1;
-
-            dict->v = realloc(dict->v, sizeof(struct array) + sizeof(void*));
 
             struct dict_val* v = calloc(1, sizeof(struct dict_val));
 
@@ -334,17 +312,17 @@ struct dict* get_idents(struct ast* ast) {
             dict->sz = 1;
 
             stack[--sp] = ast->ternary.right;
-            struct dict* a = get_idents(ast->ternary.left);
-            if(a && a->sz > 0) dict = dict_append(dict, a);
-            else dict_free(a);
+            struct dict* left = get_idents(c, ast->ternary.left);
+            if(left && left->sz > 0) dict = dict_append(dict, left);
+            else dict_free(left);
 
-            struct dict* b = get_idents(ast->ternary.center);
-            if(b && b->sz > 0) dict = dict_append(dict, b);
-            else dict_free(b);
+            struct dict* center = get_idents(c, ast->ternary.center);
+            if(center && center->sz > 0) dict = dict_append(dict, center);
+            else dict_free(center);
 
-            struct dict* c = get_idents(ast->ternary.right);
-            if(c && c->sz > 0) dict = dict_append(dict, c);
-            else dict_free(c);
+            struct dict* right = get_idents(c, ast->ternary.right);
+            if(right && right->sz > 0) dict = dict_append(dict, right);
+            else dict_free(right);
             sp++;
 
             break;
@@ -355,17 +333,17 @@ struct dict* get_idents(struct ast* ast) {
         // Ternary
             dict = dict_new(0);
             stack[--sp] = ast;
-            struct dict* a = get_idents(ast->ternary.left);
-            if(a && a->sz > 0) dict = dict_append(dict, a);
-            else dict_free(a);
+            struct dict* left = get_idents(c, ast->ternary.left);
+            if(left && left->sz > 0) dict = dict_append(dict, left);
+            else dict_free(left);
 
-            struct dict* b = get_idents(ast->ternary.center);
-            if(b && b->sz > 0) dict = dict_append(dict, b);
-            else dict_free(b);
+            struct dict* center = get_idents(c, ast->ternary.center);
+            if(center && center->sz > 0) dict = dict_append(dict, center);
+            else dict_free(center);
 
-            struct dict* c = get_idents(ast->ternary.right);
-            if(c && c->sz > 0) dict = dict_append(dict, c);
-            else dict_free(c);
+            struct dict* right = get_idents(c, ast->ternary.right);
+            if(right && right->sz > 0) dict = dict_append(dict, right);
+            else dict_free(right);
             sp++;
             break;
 
@@ -375,22 +353,22 @@ struct dict* get_idents(struct ast* ast) {
         case OP_DO_WHILE:
         // Binary
             dict = dict_new(0);
-            struct dict* d = get_idents(ast->binary.left);
-            if(d && d->sz > 0) dict = dict_append(dict, d);
-            else dict_free(d);
+            left = get_idents(c, ast->binary.left);
+            if(left && left->sz > 0) dict = dict_append(dict, left);
+            else dict_free(left);
 
-            struct dict* e = get_idents(ast->binary.right);
-            if(e && e->sz > 0) dict = dict_append(dict, e);
-            else dict_free(e);
+            right = get_idents(c, ast->binary.right);
+            if(right && right->sz > 0) dict = dict_append(dict, right);
+            else dict_free(right);
             break;
         
         case OP_ARG_LIST:
-        // List no-push
+        // List
             dict = dict_new(0);
             for(size_t i = 0; i < ast->list.sz; i++) {
-                struct dict* a = get_idents(ast->list.list[i]);
-                if(a && a->sz > 0) dict = dict_append(dict, a);
-                else dict_free(a);
+                struct dict* elem = get_idents(c, ast->list.list[i]);
+                if(elem && elem->sz > 0) dict = dict_append(dict, elem);
+                else dict_free(elem);
             }
             break;
 
@@ -398,13 +376,13 @@ struct dict* get_idents(struct ast* ast) {
         case OP_STMT_BODY:
         case OP_FUNC_BODY:
         case OP_PROGRAM:
-        // List
+        // List, push
             stack[--sp] = ast;
             dict = dict_new(0);
             for(size_t i = 0; i < ast->list.sz; i++) {
-                struct dict* a = get_idents(ast->list.list[i]);
-                if(a && a->sz > 0) dict = dict_append(dict, a);
-                else dict_free(a);
+                struct dict* elem = get_idents(c, ast->list.list[i]);
+                if(elem && elem->sz > 0) dict = dict_append(dict, elem);
+                else dict_free(elem);
             }
             sp++;
             break;
@@ -414,19 +392,19 @@ struct dict* get_idents(struct ast* ast) {
     return dict;
 }
 
-char* get_replacement(struct ast** stack, size_t sp, char* ident) {
+char* get_replacement(struct compiler* c, struct ast** stack, size_t sp, char* ident) {
     struct dict_key* k = malloc(sizeof(struct dict_key) +
         strlen(ident) + 1
     );
     k->scope_top = stack[sp];
     strcpy(k->ident, ident);
-    struct dict_val* v = dict_get(vars, k,
+    struct dict_val* v = dict_get(c->vars, k,
         sizeof(struct dict_key) + strlen(ident) + 1
     );
     size_t i = sp;
     while(i < 128 && !(v && v->replacement)) {
         k->scope_top = stack[i];
-        v = dict_get(vars, k,
+        v = dict_get(c->vars, k,
             sizeof(struct dict_key) + strlen(ident) + 1
         );
         printf("searched %s %p(%s) at %lu\n",
@@ -437,11 +415,12 @@ char* get_replacement(struct ast** stack, size_t sp, char* ident) {
         i++;
     }
     free(k);
-    return v->replacement;
+    if(v == NULL) return NULL;
+    else return v->replacement;
 }
 
 // TODO: types
-enum value do_compile(struct ast* ast) {
+enum value do_compile(struct compiler* c, struct ast* ast) {
     if(ast == NULL) return VAL_NONE;
     /* Push on entering new scope */
     static struct ast* stack[128] = {0};
@@ -450,15 +429,15 @@ enum value do_compile(struct ast* ast) {
         case AST_NUMBER: {
             char buf[256];
             snprintf(buf, 256, "    mov rax, %d\n", ast->number.value);
-            emit(buf);
+            emit(c, buf);
             return VAL_LITERAL;
         }
         case AST_IDENT: {
-            char* replacement = get_replacement(stack, sp, ast->ident.value);
+            char* replacement = get_replacement(c, stack, sp, ast->ident.value);
             char buf[256];
             if(replacement) {
                 snprintf(buf, 256, "    lea rax, %s\n", replacement);
-                emit(buf);
+                emit(c, buf);
             } else {
                 snprintf(buf, 256, "Symbol %s not defined", ast->ident.value);
                 c_error(ast, buf);
@@ -468,7 +447,7 @@ enum value do_compile(struct ast* ast) {
         case AST_CHR: {
             char buf[256];
             snprintf(buf, 256, "    mov rax, %d\n", (unsigned int)ast->chr.value);
-            emit(buf);
+            emit(c, buf);
             return VAL_LITERAL;
         }
         case AST_STR: {
@@ -478,13 +457,13 @@ enum value do_compile(struct ast* ast) {
         default:
             switch(ast->unary.op) {
                 case OP_POST_INC: {
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    inc rax\n");
+                            emit(c, "    inc rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    inc [rax]\n");
+                            emit(c, "    inc [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -493,13 +472,13 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_POST_DEC: {
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    dec rax\n");
+                            emit(c, "    dec rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    dec [rax]\n");
+                            emit(c, "    dec [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -510,54 +489,54 @@ enum value do_compile(struct ast* ast) {
                 case OP_CALL: {
                     struct ast* args = ast->binary.right;
                     for(int i = args->list.sz - 1; i >= 0; i--) {
-                        enum value v = do_compile(args->list.list[i]);
+                        enum value v = do_compile(c, args->list.list[i]);
                         switch(v) {
                             case VAL_LITERAL:
-                                emit("    push rax\n");
+                                emit(c, "    push rax\n");
                                 break;
                             case VAL_PTR:
-                                emit("    push [rax]\n");
+                                emit(c, "    push [rax]\n");
                                 break;
                             default:
                                 c_error(ast, "Expected rvalue");
                                 break;
                         }
                     }
-                    do_compile(ast->binary.left);
-                    emit("    call rax\n");
+                    do_compile(c, ast->binary.left);
+                    emit(c, "    call rax\n");
                     for(size_t i = 0; i < args->list.sz; i++) {
-                        emit("    add rsp, 8\n");
+                        emit(c, "    add rsp, 8\n");
                     }
                     break;
                 }
                 case OP_ARRAY_DEREF: {
-                    enum value v = do_compile(ast->binary.left);
-                    emit("    push rax\n");
-                    v = do_compile(ast->binary.right);
+                    enum value v = do_compile(c, ast->binary.left);
+                    emit(c, "    push rax\n");
+                    v = do_compile(c, ast->binary.right);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    mov rcx, rax\n");
+                            emit(c, "    mov rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    mov rcx, [rax]\n");
+                            emit(c, "    mov rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    pop rbx\n");
+                    emit(c, "    pop rbx\n");
 
-                    emit("    mov rax, [rbx + rcx]\n");
+                    emit(c, "    mov rax, [rbx + rcx]\n");
                     break;
                 }
                 case OP_PRE_INC: { // TODO: proper pre inc and dec
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    inc rax\n");
+                            emit(c, "    inc rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    inc [rax]\n");
+                            emit(c, "    inc [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -566,13 +545,13 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_PRE_DEC: {
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    dec rax\n");
+                            emit(c, "    dec rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    dec [rax]\n");
+                            emit(c, "    dec [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -583,13 +562,13 @@ enum value do_compile(struct ast* ast) {
                 case OP_UNARY_PLUS:
                     break;
                 case OP_UNARY_MINUS: {
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    neg rax\n");
+                            emit(c, "    neg rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    neg [rax]\n");
+                            emit(c, "    neg [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -598,21 +577,21 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_BOOLINV: {
-                    enum value v = do_compile(ast->unary.next);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    test rax, rax\n");
-                    emit("    setz al\n");
-                    emit("    movzx rax, al\n");
+                    enum value v = do_compile(c, ast->unary.next);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    test rax, rax\n");
+                    emit(c, "    setz al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_LOGINV: {
-                    enum value v = do_compile(ast->unary.next);
+                    enum value v = do_compile(c, ast->unary.next);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    not rax\n");
+                            emit(c, "    not rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    not [rax]\n");
+                            emit(c, "    not [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
@@ -621,55 +600,55 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_DEREF: {
-                    enum value v = do_compile(ast->unary.next);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    mov rax, [rax]\n");
+                    enum value v = do_compile(c, ast->unary.next);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    mov rax, [rax]\n");
                     break;
                 }
                 case OP_REF:
                     break; // TODO: ref
                 case OP_MUL: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    pop rcx\n");
-                    emit("    mul rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    pop rcx\n");
+                    emit(c, "    mul rcx\n");
                     break;
                 }
                 case OP_DIV: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    mov rcx, rax\n");
-                    emit("    xor rdx, rdx\n");
-                    emit("    pop rax\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    mov rcx, rax\n");
+                    emit(c, "    xor rdx, rdx\n");
+                    emit(c, "    pop rax\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    div rcx\n");
+                            emit(c, "    div rcx\n");
                             break;
                         case VAL_PTR:
-                            emit("    div [rcx]\n");
+                            emit(c, "    div [rcx]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
@@ -678,456 +657,456 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_MOD: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    mov rcx, rax\n");
-                    emit("    xor rdx, rdx\n");
-                    emit("    pop rax\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    mov rcx, rax\n");
+                    emit(c, "    xor rdx, rdx\n");
+                    emit(c, "    pop rax\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    div rcx\n");
+                            emit(c, "    div rcx\n");
                             break;
                         case VAL_PTR:
-                            emit("    div [rcx]\n");
+                            emit(c, "    div [rcx]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    mov rax, rdx\n");
+                    emit(c, "    mov rax, rdx\n");
                     break;
                 }
                 case OP_ADD: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    pop rcx\n");
-                    emit("    add rax, rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    pop rcx\n");
+                    emit(c, "    add rax, rcx\n");
                     break;
                 }
                 case OP_SUB: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
+                    v = do_compile(c, ast->binary.right);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    mov rcx, rax\n");
+                            emit(c, "    mov rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    mov rcx, [rax]\n");
+                            emit(c, "    mov rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    pop rax\n");
-                    emit("    sub rax, rcx\n");
+                    emit(c, "    pop rax\n");
+                    emit(c, "    sub rax, rcx\n");
                     break;
                 }
                 case OP_LSHIFT: { // TODO: shift by full size number
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
+                    v = do_compile(c, ast->binary.right);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    mov rcx, rax\n");
+                            emit(c, "    mov rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    mov rcx, [rax]\n");
+                            emit(c, "    mov rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    pop rax\n");
-                    emit("    shl rax, cl\n");
+                    emit(c, "    pop rax\n");
+                    emit(c, "    shl rax, cl\n");
                     break;
                 }
                 case OP_RSHIFT: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
+                    v = do_compile(c, ast->binary.right);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    mov rcx, rax\n");
+                            emit(c, "    mov rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    mov rcx, [rax]\n");
+                            emit(c, "    mov rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    pop rax\n");
-                    emit("    shr rax, cl\n");
+                    emit(c, "    pop rax\n");
+                    emit(c, "    shr rax, cl\n");
                     break;
                 }
                 case OP_LESS: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    setb al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    setb al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_LEQ: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    setbe al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    setbe al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_GREATER: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    seta al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    seta al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_GEQ: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    setae al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    setae al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_EQUALTO: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    sete al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    sete al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_NEQ: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rcx\n");
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    cmp rcx, rax\n");
+                            emit(c, "    cmp rcx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    cmp rcx, [rax]\n");
+                            emit(c, "    cmp rcx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
                             break;
                     }
-                    emit("    setne al\n");
-                    emit("    movzx rax, al\n");
+                    emit(c, "    setne al\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_AND: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    pop rcx\n");
-                    emit("    and rax, rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    pop rcx\n");
+                    emit(c, "    and rax, rcx\n");
                     break;
                 }
                 case OP_XOR: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    pop rcx\n");
-                    emit("    xor rax, rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    pop rcx\n");
+                    emit(c, "    xor rax, rcx\n");
                     break;
                 }
                 case OP_OR: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    push rax\n");
+                            emit(c, "    push rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    push [rax]\n");
+                            emit(c, "    push [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected lvalue");
                             break;
                     }
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    pop rcx\n");
-                    emit("    or rax, rcx\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    pop rcx\n");
+                    emit(c, "    or rax, rcx\n");
                     break;
                 }
                 case OP_BOOLAND: {
-                    enum value v = do_compile(ast->binary.left);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    test rax, rax\n");
-                    emit("    setnz al\n");
-                    emit("    push rax\n");
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    test rax, rax\n");
-                    emit("    setnz al\n");
-                    emit("    pop rbx\n");
-                    emit("    and al, bl\n");
-                    emit("    movzx rax, al\n");
+                    enum value v = do_compile(c, ast->binary.left);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    test rax, rax\n");
+                    emit(c, "    setnz al\n");
+                    emit(c, "    push rax\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    test rax, rax\n");
+                    emit(c, "    setnz al\n");
+                    emit(c, "    pop rbx\n");
+                    emit(c, "    and al, bl\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_BOOLOR: {
-                    enum value v = do_compile(ast->binary.left);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    test rax, rax\n");
-                    emit("    setnz al\n");
-                    emit("    push rax\n");
-                    v = do_compile(ast->binary.right);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    test rax, rax\n");
-                    emit("    setnz al\n");
-                    emit("    pop rbx\n");
-                    emit("    or al, bl\n");
-                    emit("    movzx rax, al\n");
+                    enum value v = do_compile(c, ast->binary.left);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    test rax, rax\n");
+                    emit(c, "    setnz al\n");
+                    emit(c, "    push rax\n");
+                    v = do_compile(c, ast->binary.right);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    test rax, rax\n");
+                    emit(c, "    setnz al\n");
+                    emit(c, "    pop rbx\n");
+                    emit(c, "    or al, bl\n");
+                    emit(c, "    movzx rax, al\n");
                     break;
                 }
                 case OP_TERNARY:
                     break; // TODO: ternary
                 case OP_ASSIGN: {
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     if(v != VAL_PTR) c_error(ast, "Invalid lvalue for assign");
-                    emit("    push rax\n");
-                    v = do_compile(ast->binary.right);
-                    emit("    pop rbx\n");
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    mov [rbx], rax\n");
+                    emit(c, "    push rax\n");
+                    v = do_compile(c, ast->binary.right);
+                    emit(c, "    pop rbx\n");
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    mov [rbx], rax\n");
                     break;
                 }
                 case OP_COMMA:
-                    do_compile(ast->binary.left);
-                    do_compile(ast->binary.right);
+                    do_compile(c, ast->binary.left);
+                    do_compile(c, ast->binary.right);
                     break;
 
                 case OP_WHILE: {
                     char buf[256];
                     snprintf(buf, 256, "_while_%p:\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
-                    do_compile(ast->binary.left);
+                    do_compile(c, ast->binary.left);
 
-                    emit("    test rax, rax\n");
+                    emit(c, "    test rax, rax\n");
                     snprintf(buf, 256, "    jz _end_while_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
-                    do_compile(ast->binary.right);
+                    do_compile(c, ast->binary.right);
 
                     snprintf(buf, 256, "    jmp _while_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
                     snprintf(buf, 256, "_end_while_%p:\n", ast);
-                    emit(buf);
+                    emit(c, buf);
                     break;
                 }
                 case OP_SWITCH: {
                     struct ast* body = ast->binary.right;
                     stack[--sp] = body;
-                    enum value v = do_compile(ast->binary.left);
+                    enum value v = do_compile(c, ast->binary.left);
                     switch(v) {
                         case VAL_LITERAL:
-                            emit("    mov rdx, rax\n");
+                            emit(c, "    mov rdx, rax\n");
                             break;
                         case VAL_PTR:
-                            emit("    mov rdx, [rax]\n");
+                            emit(c, "    mov rdx, [rax]\n");
                             break;
                         default:
                             c_error(ast, "Expected rvalue");
@@ -1138,15 +1117,15 @@ enum value do_compile(struct ast* ast) {
                         struct ast* elem = body->list.list[i];
                         switch(elem->unary.op) {
                             case OP_CASE:
-                                v = do_compile(elem->unary.next);
-                                if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                                emit("    cmp rdx, rax\n");
+                                v = do_compile(c, elem->unary.next);
+                                if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                                emit(c, "    cmp rdx, rax\n");
                                 snprintf(buf, 256, "    je _case_%p\n", elem);
-                                emit(buf);
+                                emit(c, buf);
                                 break;
                             case OP_DEFAULT:
                                 snprintf(buf, 256, "    jmp _default_%p\n", elem);
-                                emit(buf);
+                                emit(c, buf);
                                 break;
                             default: break;
                         }
@@ -1156,14 +1135,14 @@ enum value do_compile(struct ast* ast) {
                         switch(elem->unary.op) {
                             case OP_CASE:
                                 snprintf(buf, 256, "_case_%p:\n", elem);
-                                emit(buf);
+                                emit(c, buf);
                                 break;
                             case OP_DEFAULT:
                                 snprintf(buf, 256, "_default_%p:\n", elem);
-                                emit(buf);
+                                emit(c, buf);
                                 break;
                             default:
-                                do_compile(elem);
+                                do_compile(c, elem);
                                 break;
                         }
                     }
@@ -1171,70 +1150,70 @@ enum value do_compile(struct ast* ast) {
                     break;
                 }
                 case OP_RETURN: {
-                    enum value v = do_compile(ast->unary.next);
-                    if(v == VAL_PTR) emit("    mov rax, [rax]\n");
-                    emit("    leave\n");
-                    emit("    ret\n");
+                    enum value v = do_compile(c, ast->unary.next);
+                    if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
+                    emit(c, "    leave\n");
+                    emit(c, "    ret\n");
                     break;
                 }
                 case OP_IF: {
-                    do_compile(ast->ternary.left);
-                    emit("    test rax, rax\n");
+                    do_compile(c, ast->ternary.left);
+                    emit(c, "    test rax, rax\n");
                     char buf[256];
                     snprintf(buf, 256, "    jz _else_%p\n", ast);
-                    emit(buf);
-                    do_compile(ast->ternary.center);
+                    emit(c, buf);
+                    do_compile(c, ast->ternary.center);
                     snprintf(buf, 256, "    jmp _end_if_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
                     snprintf(buf, 256, "_else_%p:\n", ast);
-                    emit(buf);
-                    do_compile(ast->ternary.right);
+                    emit(c, buf);
+                    do_compile(c, ast->ternary.right);
                     snprintf(buf, 256, "_end_if_%p:\n", ast);
-                    emit(buf);
+                    emit(c, buf);
                     break;
                 }
                 case OP_GOTO: {
                     char buf[256];
                     snprintf(buf, 256, "    jmp %s\n", ast->unary.next->ident.value);
-                    emit(buf);
+                    emit(c, buf);
                     break;
                 }
                 case OP_FOR: {
                     stack[--sp] = ast;
                     struct ast* clause = ast->binary.left;
                     
-                    do_compile(clause->ternary.left);
+                    do_compile(c, clause->ternary.left);
 
                     char buf[256];
                     snprintf(buf, 256, "_for_%p:\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
-                    do_compile(clause->ternary.center);
+                    do_compile(c, clause->ternary.center);
 
-                    emit("    test rax, rax\n");
+                    emit(c, "    test rax, rax\n");
                     snprintf(buf, 256, "    jz _end_for_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
-                    do_compile(ast->binary.right);
-                    do_compile(clause->ternary.right);
+                    do_compile(c, ast->binary.right);
+                    do_compile(c, clause->ternary.right);
 
                     snprintf(buf, 256, "    jmp _for_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
 
                     snprintf(buf, 256, "_end_for_%p:\n", ast);
-                    emit(buf);
+                    emit(c, buf);
                     sp++;
                     break;
                 }
                 case OP_DO_WHILE: {
                     char buf[256];
                     snprintf(buf, 256, "_dowhile_%p:\n", ast);
-                    emit(buf);
-                    do_compile(ast->binary.right);
-                    do_compile(ast->binary.left);
-                    emit("    test rax, rax\n");
+                    emit(c, buf);
+                    do_compile(c, ast->binary.right);
+                    do_compile(c, ast->binary.left);
+                    emit(c, "    test rax, rax\n");
                     snprintf(buf, 256, "    jnz _dowhile_%p\n", ast);
-                    emit(buf);
+                    emit(c, buf);
                     break;
                 }
                 case OP_BREAK:
@@ -1245,7 +1224,7 @@ enum value do_compile(struct ast* ast) {
                 case OP_PROGRAM:
                     stack[--sp] = ast;
                     for(size_t i = 0; i < ast->list.sz; i++)
-                        do_compile(ast->list.list[i]);
+                        do_compile(c, ast->list.list[i]);
                     sp++;
                     break;
 
@@ -1257,18 +1236,18 @@ enum value do_compile(struct ast* ast) {
                         snprintf(buf, 256, "%s:\n",
                             func_name
                         );
-                        emit(buf);
-                        emit("push rbp\n");
-                        emit("mov rbp, rsp\n");
-                        size_t n_vars = get_n_stack_vars(body);
+                        emit(c, buf);
+                        emit(c, "push rbp\n");
+                        emit(c, "mov rbp, rsp\n");
+                        size_t n_vars = get_n_stack_vars(c, body);
                         if(n_vars > 0) {
                             snprintf(buf, 256, "sub rsp, %lu\n", n_vars * 8);
-                            emit(buf);
+                            emit(c, buf);
                         }
 
                         stack[--sp] = body;
                         for(size_t i = 0; i < body->list.sz; i++)
-                            do_compile(body->list.list[i]);
+                            do_compile(c, body->list.list[i]);
                         sp++;
                     }
                     break;
@@ -1280,13 +1259,13 @@ enum value do_compile(struct ast* ast) {
                         body && body->binary.right &&
                         stack[sp]->unary.op != OP_PROGRAM
                     ) {
-                        enum value v = do_compile(body->binary.right);
-                        if(v == VAL_PTR) emit("    mov rax, [rax]\n");
+                        enum value v = do_compile(c, body->binary.right);
+                        if(v == VAL_PTR) emit(c, "    mov rax, [rax]\n");
                         char buf[256];
                         snprintf(buf, 256,"    mov %s, rax\n",
-                            get_replacement(stack, sp, ast->binary.left->binary.right->ident.value)
+                            get_replacement(c, stack, sp, ast->binary.left->binary.right->ident.value)
                         );
-                        emit(buf);
+                        emit(c, buf);
                     }
                     break;
                 }
@@ -1298,13 +1277,15 @@ enum value do_compile(struct ast* ast) {
     return VAL_LITERAL;
 }
 
-void compile(struct ast* ast) {
-    vars = get_idents(ast);
+void compile(struct compiler* c, struct ast* ast) {
+    c->stack_vars = dict_new(0);
+    c->args = dict_new(0);
+    c->vars = get_idents(c, ast);
 
     printf("{\n");
-    for(size_t i = 0; i < vars->sz; i++) {
-        struct dict_key* k = vars->k->data[i];
-        struct dict_val* v = vars->v->data[i];
+    for(size_t i = 0; i < c->vars->sz; i++) {
+        struct dict_key* k = c->vars->k->data[i];
+        struct dict_val* v = c->vars->v->data[i];
         printf("    %s %p(%s): %s; %s \n",
             k->ident, k->scope_top,
             op_strings[k->scope_top->unary.op],
@@ -1314,7 +1295,7 @@ void compile(struct ast* ast) {
     }
     printf("}\n");
 
-    do_compile(ast);
+    do_compile(c, ast);
     fflush(stdout);
 
     fprintf(stderr, "\
@@ -1327,13 +1308,19 @@ _start:\n\
     syscall\n\
 \n\
 ");
-    fprintf(stderr, "%s", buffer);
+    fprintf(stderr, "%s", c->buffer);
 
-    for(size_t i = 0; i < vars->sz; i++) {
-        struct dict_val* v = vars->v->data[i];
+    for(size_t i = 0; i < c->vars->sz; i++) {
+        struct dict_val* v = c->vars->v->data[i];
         free(v->type);
         free(v->replacement);
     }
 
-    dict_free(vars);
+    dict_free(c->vars);
+
+    for(size_t i = 0; i < c->stack_vars->sz; i++) free(c->stack_vars->v->data[i]);
+    dict_shallow_free(c->stack_vars);
+
+    for(size_t i = 0; i < c->args->sz; i++) free(c->args->v->data[i]);
+    dict_shallow_free(c->args);
 }

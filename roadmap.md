@@ -1,6 +1,6 @@
 Refactoring roadmap
 
-    Extract compiler context
+    Extract compiler context: Done
 
     Replace global variables with a Compiler structure. Pass it into functions.
 

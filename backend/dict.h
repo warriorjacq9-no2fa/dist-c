@@ -16,6 +16,7 @@ struct dict {
 
 struct dict* dict_new(size_t sz);
 void dict_free(struct dict* dict);
+void dict_shallow_free(struct dict* dict);
 struct dict* dict_append(struct dict* dest, struct dict* src);
 void* dict_get(struct dict* dict, void* key, size_t key_len);
 void dict_print(struct dict* dict);

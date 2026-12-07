@@ -43,7 +43,10 @@ int main(int argc, char* argv[]) {
     lex_init(data);
     struct ast* ast = program();
     ast_print(ast);
-    compile(ast);
-    ast_free(ast);
+
+    struct compiler c;
+    compile(&c, ast);
+
+    free(data);
     return 0;
 }
