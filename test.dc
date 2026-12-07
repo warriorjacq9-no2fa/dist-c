@@ -18,7 +18,7 @@ int isdigit(char c) {
 }
 
 int INT_MAX = (1 << 31) - 1;
-int INT_MIN = -((1 << 31) - 1);
+int INT_MIN = -(1 << 31);
 void* NULL = 0;
 
 int atoi(char* str) {
