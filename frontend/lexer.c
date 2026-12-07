@@ -344,6 +344,8 @@ const char* const token_strings[] = {
     "greater or equal",
     "equal",
     "boolean equal",
+    "string literal",
+    "character literal",
     "number",
     "break",
     "case",

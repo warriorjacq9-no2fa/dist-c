@@ -58,10 +58,10 @@ const char* const op_strings[] = {
     "arg[]",
     "func proto",
     "func{}",
-    "func",
+    "func id",
     "var proto",
     "var{}",
-    "var",
+    "var id",
     "program"
 };
 
