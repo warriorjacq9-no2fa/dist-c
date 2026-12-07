@@ -1,7 +1,7 @@
 #ifndef COMPILER_H
 #define COMPILER_H
 
-#include "ast.h"
+#include "../frontend/ast.h"
 
 void compile(struct ast* ast);
 

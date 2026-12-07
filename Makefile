@@ -10,11 +10,11 @@ LDFLAGS = -O0 \
 LIBS = 
 
 OBJS = \
-parser.o \
-lexer.o \
-ast.o \
-dict.o \
-compiler.o \
+frontend/parser.o \
+frontend/lexer.o \
+frontend/ast.o \
+backend/dict.o \
+backend/compiler.o \
 main.o
 
 .PHONY: all test clean

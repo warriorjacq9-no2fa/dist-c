@@ -1,9 +1,9 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "lexer.h"
-#include "parser.h"
-#include "ast.h"
-#include "compiler.h"
+#include "frontend/lexer.h"
+#include "frontend/parser.h"
+#include "frontend/ast.h"
+#include "backend/compiler.h"
 
 int main(int argc, char* argv[]) {
     if(argc != 2) {

@@ -1,4 +1,4 @@
-#include "ast.h"
+#include "../frontend/ast.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
