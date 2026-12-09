@@ -24,5 +24,6 @@ struct symbol {
 };
 
 struct scope* get_symbols(struct ast* ast, struct scope* parent);
+struct symbol* lookup_symbol(struct scope* s, char* name);
 
 #endif

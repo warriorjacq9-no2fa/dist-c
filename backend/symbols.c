@@ -123,3 +123,15 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
     }
     return s;
 }
+
+struct symbol* lookup_symbol(struct scope* s, char* name) {
+    struct scope* current = s;
+    while(current != NULL) {
+        if(current->symbols != NULL) {
+            struct symbol* sym = dict_get(current->symbols, name, strlen(name) + 1);
+            if(sym != NULL) return sym;
+        }
+        current = current->parent;
+    }
+    return NULL;
+}
