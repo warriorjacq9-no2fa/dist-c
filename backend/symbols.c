@@ -1,0 +1,125 @@
+#include "symbols.h"
+#include "types.h"
+#include "dict.h"
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
+
+struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
+    if(ast == NULL || ast->type < AST_UNARY) return NULL;
+    switch(ast->unary.op) {
+        case OP_FUNC_PROTO: {
+            struct symbol* s = malloc(sizeof(struct symbol));
+            struct type* t = get_type(ast);
+            s->type = t;
+            s->storage = S_GLOBAL;
+            s->s_id.global.label = strdup(ast->ternary.left->binary.right->ident.value);
+            return s;
+        }
+        case OP_VAR_PROTO: {
+            struct symbol* s = malloc(sizeof(struct symbol));
+            struct type* t = get_type(ast);
+            s->type = t;
+            if(stack) {
+                s->storage = S_STACK;
+                s->s_id.stack.off = i;
+            } else {
+                s->storage = S_GLOBAL;
+                s->s_id.global.label = strdup(ast->binary.left->binary.right->ident.value);
+            }
+            return s;
+        }
+        case OP_ARG: {
+            struct symbol* s = malloc(sizeof(struct symbol));
+            struct type* t = get_type(ast);
+            s->type = t;
+            s->storage = S_ARG;
+            s->s_id.arg.idx = i;
+            return s;
+        }
+        default: return NULL;
+    }
+}
+
+char* get_name(struct ast* ast) {
+    if(ast == NULL || ast->type < AST_UNARY) return NULL;
+    switch(ast->unary.op) {
+        case OP_FUNC_PROTO: {
+            return strdup(ast->ternary.left->binary.right->ident.value);
+        }
+        case OP_VAR_PROTO: {
+            return strdup(ast->binary.left->binary.right->ident.value);
+        }
+        case OP_ARG: {
+            return strdup(ast->ternary.center->ident.value);
+        }
+        default: return NULL;
+    }
+}
+
+/* Called on entering a new scope */
+struct scope* get_symbols(struct ast* ast, struct scope* parent) {
+    if(ast == NULL || ast->type < AST_UNARY) return NULL;
+    struct scope* s = calloc(1, sizeof(struct scope));
+    s->parent = parent;
+    switch(ast->unary.op) {
+        case OP_PROGRAM: {
+            s->symbols = dict_new(ast->list.sz);
+            for(size_t i = 0; i < ast->list.sz; i++) {
+                struct symbol* sym = get_symbol(ast->list.list[i], false, i);
+                if(sym) {
+                    char* k = get_name(ast->list.list[i]);
+                    s->symbols->k->data[i] = k;
+                    s->symbols->len[i] = strlen(k) + 1;
+                    s->symbols->v->data[i] = sym;
+                }
+            }
+            break;
+        }
+        case OP_FUNC_PROTO: {
+            struct ast* args = ast->ternary.center;
+            s->symbols = dict_new(args->list.sz);
+            for(size_t i = 0; i < args->list.sz; i++) {
+                struct symbol* sym = get_symbol(args->list.list[i], true, i);
+                if(sym) {
+                    char* k = get_name(args->list.list[i]);
+                    s->symbols->k->data[i] = k;
+                    s->symbols->len[i] = strlen(k) + 1;
+                    s->symbols->v->data[i] = sym;
+                }
+            }
+            break;
+        }
+        case OP_FUNC_BODY:
+        case OP_STMT_BODY:
+        case OP_SWITCH_BODY: {
+            s->symbols = dict_new(ast->list.sz);
+            for(size_t i = 0; i < ast->list.sz; i++) {
+                struct symbol* sym = get_symbol(ast->list.list[i], true, i);
+                if(sym) {
+                    char* k = get_name(ast->list.list[i]);
+                    s->symbols->k->data[i] = k;
+                    s->symbols->len[i] = strlen(k) + 1;
+                    s->symbols->v->data[i] = sym;
+                }
+            }
+            break;
+        }
+        
+        case OP_FOR: {
+            struct ast* decl = ast->binary.left->ternary.left;
+            struct symbol* sym = get_symbol(decl, true, 0);
+            if(sym) {
+                s->symbols = dict_new(1);
+                char* k = get_name(decl);
+                s->symbols->k->data[0] = k;
+                s->symbols->len[0] = strlen(k) + 1;
+                s->symbols->v->data[0] = sym;
+            }
+            break;
+        }
+
+        default: break;
+    }
+    return s;
+}

@@ -68,7 +68,7 @@ enum op {
     OP_CASE,
 /* parse_switch */
     OP_SWITCH,
-    OP_SWITCH_BODY,
+    OP_SWITCH_BODY, /* scope */
 /* parse_return */
     OP_RETURN,
 /* parse_if */
@@ -76,27 +76,27 @@ enum op {
 /* parse_goto */
     OP_GOTO,
 /* parse_for */
-    OP_FOR,
+    OP_FOR, /* scope */
     OP_FOR_CLAUSE,
 /* do_while */
     OP_DO_WHILE,
 /* parse_break */
     OP_BREAK,
 /* stmt */
-    OP_STMT_BODY,
+    OP_STMT_BODY, /* scope */
 /* arg */
-    OP_ARG,
+    OP_ARG, /* symbol */
 /* arg_list */
     OP_ARG_LIST,
 /* decl */
-    OP_FUNC_PROTO,
-    OP_FUNC_BODY,
+    OP_FUNC_PROTO, /* scope */ /* symbol */
+    OP_FUNC_BODY, /* scope */
     OP_FUNC_ID,
-    OP_VAR_PROTO,
+    OP_VAR_PROTO, /* symbol */
     OP_VAR_BODY,
     OP_VAR_ID,
 /* program */
-    OP_PROGRAM,
+    OP_PROGRAM, /* scope */
 
     _OP_ENDOFLIST
 };

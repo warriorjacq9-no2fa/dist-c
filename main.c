@@ -42,11 +42,12 @@ int main(int argc, char* argv[]) {
 
     lex_init(data);
     struct ast* ast = program();
-    ast_print(ast);
+    //ast_print(ast);
 
     struct compiler c;
     compile(&c, ast);
 
     free(data);
+    ast_free(ast);
     return 0;
 }

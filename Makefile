@@ -15,6 +15,8 @@ frontend/lexer.o \
 frontend/ast.o \
 backend/dict.o \
 backend/compiler.o \
+backend/symbols.o \
+backend/types.o \
 main.o
 
 .PHONY: all test clean

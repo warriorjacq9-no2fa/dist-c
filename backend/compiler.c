@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "symbols.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -1277,7 +1278,48 @@ enum value do_compile(struct compiler* c, struct ast* ast) {
     return VAL_LITERAL;
 }
 
+void test_scopes(struct ast* ast, struct scope* parent) {
+    if(ast == NULL) return;
+    struct scope* s = get_symbols(ast, parent);
+    printf("Symbol tree in ast\n");
+    ast_print_n(ast, 2);
+    printf("is\n");
+    struct scope* current = s;
+    while(current != NULL) {
+        printf("%p:\n", current);
+        if(current->symbols != NULL) {
+            for(size_t i = 0; i < current->symbols->sz; i++) {
+                struct symbol* sym = current->symbols->v->data[i];
+                if(sym != NULL) printf("    %s: %d\n", (char*)current->symbols->k->data[i], sym->storage);
+            }
+        }
+        current = current->parent;
+    }
+    printf("\n");
+    switch(ast->type) {
+        case AST_UNARY:
+            test_scopes(ast->unary.next, s);
+            break;
+        case AST_BINARY:
+            test_scopes(ast->binary.left, s);
+            test_scopes(ast->binary.right, s);
+            break;
+        case AST_TERNARY:
+            test_scopes(ast->ternary.left, s);
+            test_scopes(ast->ternary.center, s);
+            test_scopes(ast->ternary.right, s);
+            break;
+        case AST_LIST:
+            for(size_t i = 0; i < ast->list.sz; i++) {
+                test_scopes(ast->list.list[i], s);
+            }
+            break;
+        default: break;
+    }
+}
+
 void compile(struct compiler* c, struct ast* ast) {
+    /*
     c->stack_vars = dict_new(0);
     c->args = dict_new(0);
     c->vars = get_idents(c, ast);
@@ -1323,4 +1365,7 @@ _start:\n\
 
     for(size_t i = 0; i < c->args->sz; i++) free(c->args->v->data[i]);
     dict_shallow_free(c->args);
+    */
+    test_scopes(ast, NULL);
+    fflush(stdout);
 }

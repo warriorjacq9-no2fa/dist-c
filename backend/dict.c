@@ -6,10 +6,9 @@
 #include "dict.h"
 
 struct dict* dict_new(size_t sz) {
-    struct dict* dict = malloc(sizeof(struct dict) + sz * sizeof(size_t));
-    dict->k = malloc(sizeof(struct array) + sz * sizeof(void*));
-    dict->v = malloc(sizeof(struct array) + sz * sizeof(void*));
-    memset(dict->len, 0, sz * sizeof(size_t));
+    struct dict* dict = calloc(1, sizeof(struct dict) + sz * sizeof(size_t));
+    dict->k = calloc(1, sizeof(struct array) + sz * sizeof(void*));
+    dict->v = calloc(1, sizeof(struct array) + sz * sizeof(void*));
     dict->sz = sz;
     return dict;
 }
