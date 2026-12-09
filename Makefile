@@ -1,5 +1,6 @@
 CC = gcc
 CFLAGS = -O0 -Wall -Wextra -g \
+    -Iinclude \
     -fsanitize=address,undefined \
     -fno-omit-frame-pointer
 
@@ -10,14 +11,28 @@ LDFLAGS = -O0 \
 LIBS = 
 
 OBJS = \
-frontend/parser.o \
-frontend/lexer.o \
-frontend/ast.o \
-backend/dict.o \
-backend/compiler.o \
-backend/symbols.o \
-backend/types.o \
+common/ast.o \
+common/dict.o \
+common/strings.o \
+\
+parser/lexer.o \
+parser/parser.o \
+parser/strings.o \
+\
+symbols/symbols.o \
+symbols/types.o \
+\
 main.o
+
+HEADERS = \
+include/common/ast.h \
+include/common/dict.h \
+\
+include/parser/lexer.h \
+include/parser/parser.h \
+\
+include/symbols/symbols.h \
+include/symbols/types.h
 
 .PHONY: all test clean
 
@@ -32,8 +47,8 @@ test: main
 main: $(OBJS)
 	$(LD) $(LDFLAGS) $^ -o $@ $(LIBS)
 
-%.o: %.c
-	$(CC) $(CFLAGS) -c $^ -o $@
+%.o: %.c $(HEADERS)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
 	rm -rf $(OBJS) main out out.o out.asm out.log

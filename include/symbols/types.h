@@ -1,7 +1,7 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-#include "../frontend/ast.h"
+#include "common/ast.h"
 #include <stddef.h>
 #include <stdbool.h>
 

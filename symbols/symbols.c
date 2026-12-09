@@ -1,6 +1,6 @@
-#include "symbols.h"
-#include "types.h"
-#include "dict.h"
+#include "symbols/symbols.h"
+#include "symbols/types.h"
+#include "common/dict.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>

@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include "dict.h"
+#include "common/dict.h"
 
 struct dict* dict_new(size_t sz) {
     struct dict* dict = calloc(1, sizeof(struct dict) + sz * sizeof(size_t));

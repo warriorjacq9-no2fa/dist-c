@@ -4,3 +4,4 @@
 *.log
 main
 out
+compile_commands.json

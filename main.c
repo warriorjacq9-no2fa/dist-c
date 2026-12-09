@@ -1,9 +1,8 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "frontend/lexer.h"
-#include "frontend/parser.h"
-#include "frontend/ast.h"
-#include "backend/compiler.h"
+#include "parser/lexer.h"
+#include "parser/parser.h"
+#include "common/ast.h"
 
 int main(int argc, char* argv[]) {
     if(argc != 2) {
@@ -42,10 +41,7 @@ int main(int argc, char* argv[]) {
 
     lex_init(data);
     struct ast* ast = program();
-    //ast_print(ast);
-
-    struct compiler c;
-    compile(&c, ast);
+    ast_print(ast);
 
     free(data);
     ast_free(ast);

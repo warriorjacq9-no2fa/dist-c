@@ -1,7 +1,7 @@
 #ifndef SCOPE_H
 #define SCOPE_H
 
-#include "../frontend/ast.h"
+#include "common/ast.h"
 #include <stddef.h>
 
 struct scope {

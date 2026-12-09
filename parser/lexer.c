@@ -1,4 +1,4 @@
-#include "lexer.h"
+#include "parser/lexer.h"
 #include <ctype.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -299,65 +299,3 @@ void lex_set_pos(size_t p) {
 void lex_back_n(size_t n) {
     pos -= n;
 }
-
-const char* const token_strings[] = {
-    "left parentheses",
-    "right parentheses",
-    "left bracket",
-    "right bracket",
-    "left brace",
-    "right brace",
-    "logical invert",
-    "comma",
-    "semicolon",
-    "colon",
-    "question mark",
-    "boolean invert",
-    "not equal",
-    "plus",
-    "plus-equals",
-    "increment",
-    "minus",
-    "minus-equals",
-    "decrement",
-    "star",
-    "times-equals",
-    "divide",
-    "divide-equals",
-    "modulus",
-    "modulus-equals",
-    "ampersand",
-    "boolean and",
-    "and-equals",
-    "xor",
-    "xor-equals",
-    "or",
-    "boolean or",
-    "or-equals",
-    "less",
-    "left-shift-equals",
-    "left shift",
-    "less or equal",
-    "greater",
-    "right-shift-equals",
-    "right shift",
-    "greater or equal",
-    "equal",
-    "boolean equal",
-    "string literal",
-    "character literal",
-    "number",
-    "break",
-    "case",
-    "default",
-    "do",
-    "else",
-    "for",
-    "goto",
-    "if",
-    "return",
-    "switch",
-    "while",
-    "identifier",
-    "end of file"
-};

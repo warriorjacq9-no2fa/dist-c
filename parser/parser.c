@@ -2,8 +2,8 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
-#include "lexer.h"
-#include "ast.h"
+#include "parser/lexer.h"
+#include "common/ast.h"
 
 struct ast* expr();
 struct ast* stmt();
