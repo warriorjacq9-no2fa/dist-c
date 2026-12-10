@@ -6,7 +6,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-static size_t line, pos;
+static size_t pos;
 static char* data;
 static size_t data_sz;
 static size_t peek_pos;
@@ -273,7 +273,6 @@ void lex_init(char* d) {
     data = strdup(d);
     data_sz = strlen(data);
     pos = 0;
-    line = 1;
 }
 
 enum token lex_consume() {
