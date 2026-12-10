@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -O0 -Wall -Wextra -g \
-    -Iinclude \
+    -Iinclude -MMD -MP \
     -fsanitize=address,undefined \
     -fno-omit-frame-pointer
 
@@ -10,30 +10,23 @@ LDFLAGS = -O0 \
     -fno-omit-frame-pointer
 LIBS = 
 
-OBJS = \
-common/ast.o \
-common/dict.o \
-common/strings.o \
+SRCS = \
+common/ast.c \
+common/dict.c \
+common/strings.c \
 \
-parser/lexer.o \
-parser/parser.o \
-parser/strings.o \
+parser/lexer.c \
+parser/parser.c \
+parser/strings.c \
 \
-symbols/symbols.o \
-symbols/test.o \
-symbols/types.o \
+symbols/symbols.c \
+symbols/test.c \
+symbols/types.c \
 \
-main.o
+main.c
 
-HEADERS = \
-include/common/ast.h \
-include/common/dict.h \
-\
-include/parser/lexer.h \
-include/parser/parser.h \
-\
-include/symbols/symbols.h \
-include/symbols/types.h
+OBJS = $(SRCS:.c=.o)
+DEPS = $(SRCS:.c=.d)
 
 .PHONY: all test clean
 
@@ -48,8 +41,10 @@ test: main
 main: $(OBJS)
 	$(LD) $(LDFLAGS) $^ -o $@ $(LIBS)
 
-%.o: %.c $(HEADERS)
+%.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(OBJS) main out out.o out.asm out.log
+	rm -rf $(OBJS) $(DEPS) main out out.o out.asm out.log
+
+-include $(DEPS)
