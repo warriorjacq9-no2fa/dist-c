@@ -20,6 +20,7 @@ parser/parser.o \
 parser/strings.o \
 \
 symbols/symbols.o \
+symbols/test.o \
 symbols/types.o \
 \
 main.o

@@ -3,6 +3,7 @@
 #include "parser/lexer.h"
 #include "parser/parser.h"
 #include "common/ast.h"
+#include "symbols/test.h"
 
 int main(int argc, char* argv[]) {
     if(argc != 2) {
@@ -41,7 +42,8 @@ int main(int argc, char* argv[]) {
 
     lex_init(data);
     struct ast* ast = program();
-    ast_print(ast);
+
+    test_get_symbols(ast);
 
     free(data);
     ast_free(ast);
