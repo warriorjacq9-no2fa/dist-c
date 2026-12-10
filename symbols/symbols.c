@@ -60,10 +60,10 @@ char* get_name(struct ast* ast) {
 /* Called on entering a new scope */
 struct scope* get_symbols(struct ast* ast, struct scope* parent) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
-    struct scope* s = calloc(1, sizeof(struct scope));
-    s->parent = parent;
     switch(ast->unary.op) {
         case OP_PROGRAM: {
+            struct scope* s = malloc(sizeof(struct scope));
+            s->parent = parent;
             s->symbols = dict_new(ast->list.sz);
             for(size_t i = 0; i < ast->list.sz; i++) {
                 struct symbol* sym = get_symbol(ast->list.list[i], false, i);
@@ -74,9 +74,11 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
                     s->symbols->v->data[i] = sym;
                 }
             }
-            break;
+            return s;
         }
         case OP_FUNC_PROTO: {
+            struct scope* s = malloc(sizeof(struct scope));
+            s->parent = parent;
             struct ast* args = ast->ternary.center;
             s->symbols = dict_new(args->list.sz);
             for(size_t i = 0; i < args->list.sz; i++) {
@@ -88,11 +90,13 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
                     s->symbols->v->data[i] = sym;
                 }
             }
-            break;
+            return s;
         }
         case OP_FUNC_BODY:
         case OP_STMT_BODY:
         case OP_SWITCH_BODY: {
+            struct scope* s = malloc(sizeof(struct scope));
+            s->parent = parent;
             s->symbols = dict_new(ast->list.sz);
             for(size_t i = 0; i < ast->list.sz; i++) {
                 struct symbol* sym = get_symbol(ast->list.list[i], true, i);
@@ -103,10 +107,12 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
                     s->symbols->v->data[i] = sym;
                 }
             }
-            break;
+            return s;
         }
         
         case OP_FOR: {
+            struct scope* s = malloc(sizeof(struct scope));
+            s->parent = parent;
             struct ast* decl = ast->binary.left->ternary.left;
             struct symbol* sym = get_symbol(decl, true, 0);
             if(sym) {
@@ -116,12 +122,11 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
                 s->symbols->len[0] = strlen(k) + 1;
                 s->symbols->v->data[0] = sym;
             }
-            break;
+            return s;
         }
 
-        default: break;
+        default: return NULL;
     }
-    return s;
 }
 
 struct symbol* lookup_symbol(struct scope* s, char* name) {

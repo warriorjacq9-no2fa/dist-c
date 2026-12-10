@@ -8,6 +8,7 @@
 void _test_get_symbols(struct ast* ast, struct scope* parent) {
     if(ast == NULL || ast->type < AST_UNARY) return;
     struct scope* s = get_symbols(ast, parent);
+    if(s == NULL) s = parent;
     struct scope* current = s;
     printf("Symbol tree at ast\n");
     ast_print_n(ast, 2);
@@ -18,6 +19,7 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
             for(size_t i = 0; i < current->symbols->sz; i++) {
                 struct symbol* sym = current->symbols->v->data[i];
                 if(sym != NULL) printf("%s: %d\n", (char*)current->symbols->k->data[i], sym->storage);
+                else printf("%s: sym is null\n", (char*)current->symbols->k->data[i]);
             }
         }
         current = current->parent;
@@ -43,7 +45,7 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
         default: break;
     }
 
-    if(s->symbols != NULL) {
+    if(s != parent) {
         for(size_t i = 0; i < s->symbols->sz; i++) {
             struct symbol* sym = s->symbols->v->data[i];
             if(sym != NULL) {
@@ -52,8 +54,8 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
             }
         }
         dict_free(s->symbols);
+        free(s);
     }
-    free(s);
 }
 
 void test_get_symbols(struct ast* ast) {
