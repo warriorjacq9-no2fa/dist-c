@@ -219,7 +219,7 @@ top:
         return TOK_IDENT;
     }
 
-    error("Unkown token");
+    error("Unknown token");
 }
 
 char* lex_get_string() {
