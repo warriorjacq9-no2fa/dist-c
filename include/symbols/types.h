@@ -51,5 +51,6 @@ struct func_type {
 };
 
 struct type* get_type(struct ast* ast);
+void free_type(struct type* type);
 
 #endif

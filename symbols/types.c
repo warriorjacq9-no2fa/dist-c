@@ -27,3 +27,30 @@ struct type* get_type(struct ast* ast) {
         default: return NULL;
     }
 }
+
+void free_type(struct type* type) {
+    if(type == NULL) return;
+    switch(type->kind) {
+        case KIND_INT:
+        case KIND_FLOAT:
+            break;
+        case KIND_POINTER: {
+            struct pointer_type* t = (struct pointer_type*) type;
+            free_type(t->stored);
+            break;
+        }
+        case KIND_ARRAY: {
+            struct array_type* t = (struct array_type*) type;
+            free_type(t->stored);
+            break;
+        }
+        case KIND_FUNC: {
+            struct func_type* t = (struct func_type*) type;
+            for(size_t i = 0; i < t->args_len; i++) free_type(t->args[i]);
+            free(t->args);
+            free_type(t->ret);
+            break;
+        }
+    }
+    free(type);
+}
