@@ -15,12 +15,9 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
     printf("is\n");
     while(current != NULL) {
         printf("%p\n", current);
-        if(current->symbols != NULL) {
-            for(size_t i = 0; i < current->symbols->sz; i++) {
-                struct symbol* sym = current->symbols->v->data[i];
-                if(sym != NULL) printf("%s: %d\n", (char*)current->symbols->k->data[i], sym->storage);
-                else printf("%s: sym is null\n", (char*)current->symbols->k->data[i]);
-            }
+        for(size_t i = 0; i < current->symbols->sz; i++) {
+            struct symbol* sym = current->symbols->v->data[i];
+            printf("%s: %d\n", (char*)current->symbols->k->data[i], sym->storage);
         }
         current = current->parent;
     }
@@ -48,10 +45,8 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
     if(s != parent) {
         for(size_t i = 0; i < s->symbols->sz; i++) {
             struct symbol* sym = s->symbols->v->data[i];
-            if(sym != NULL) {
-                free_type(sym->type);
-                if(sym->storage == S_GLOBAL) free(sym->s_id.global.label);
-            }
+            free_type(sym->type);
+            if(sym->storage == S_GLOBAL) free(sym->s_id.global.label);
         }
         dict_free(s->symbols);
         free(s);

@@ -97,32 +97,39 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
         case OP_SWITCH_BODY: {
             struct scope* s = malloc(sizeof(struct scope));
             s->parent = parent;
-            s->symbols = dict_new(ast->list.sz);
+            s->symbols = dict_new(0);
             for(size_t i = 0; i < ast->list.sz; i++) {
                 struct symbol* sym = get_symbol(ast->list.list[i], true, i);
                 if(sym) {
+                    struct dict* d = dict_new(1);
                     char* k = get_name(ast->list.list[i]);
-                    s->symbols->k->data[i] = k;
-                    s->symbols->len[i] = strlen(k) + 1;
-                    s->symbols->v->data[i] = sym;
+                    d->k->data[0] = k;
+                    d->len[0] = strlen(k) + 1;
+                    d->v->data[0] = sym;
+                    s->symbols = dict_append(s->symbols, d);
                 }
             }
-            return s;
+            if(s->symbols->sz == 0) {
+                dict_free(s->symbols);
+                free(s);
+                return NULL;
+            }
+            else return s;
         }
         
         case OP_FOR: {
-            struct scope* s = malloc(sizeof(struct scope));
-            s->parent = parent;
             struct ast* decl = ast->binary.left->ternary.left;
             struct symbol* sym = get_symbol(decl, true, 0);
             if(sym) {
+                struct scope* s = malloc(sizeof(struct scope));
+                s->parent = parent;
                 s->symbols = dict_new(1);
                 char* k = get_name(decl);
                 s->symbols->k->data[0] = k;
                 s->symbols->len[0] = strlen(k) + 1;
                 s->symbols->v->data[0] = sym;
-            }
-            return s;
+                return s;
+            } else return NULL;
         }
 
         default: return NULL;
