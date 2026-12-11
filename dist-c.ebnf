@@ -1,25 +1,15 @@
 program = { decl }, EOF
 ;
 
-decl = ? empty ?
-    | var_decl, ";"
-    | func_proto, ";"
-    | func_decl
-;
-
-var_decl = type, ident, { "[", [ expr ], "]" }, [ "=", expr ]
-;
-
-func_proto = type, ident, "(", [ arg_list ], ")"
+decl = type, ident,
+    [ ( "(", arg_list, ")", [ "{", { stmt } "}" ], ";" )
+    | ( [ "[", expr, "]" ], [ "=", expr ], ";" ) ]
 ;
 
 arg_list = arg, { ",", arg }
 ;
 
 arg = type, ident, [ "[]" ]
-;
-
-func_decl = func_proto, "{", { stmt }, "}"
 ;
 
 stmt
@@ -34,6 +24,7 @@ stmt
     | switch
     | while,
     | "{", { stmt }, "}"
+    | ";"
 ;
 
 break = "break", ";"
@@ -51,6 +42,9 @@ for
     ")", stmt,
 ;
 
+var_decl = type, ident, [ "[", expr, "]" ], [ "=", expr ]
+;
+
 goto = "goto", ident, ";"
 ;
 
@@ -64,21 +58,20 @@ return = "return", [ expr ], ";"
 
 switch
     = "switch", "(", expr, ")", "{",
-        { case },
-        [ default ],
+        { case | default | stmt }
     "}"
 ;
 
 case
-    = "case", expr, ":", { stmt }
+    = "case", expr, ":"
 ;
 
 default
-    = "default", ":", { stmt }
+    = "default", ":"
 ;
 
 while
-    = "while", "(", expr, ")", { stmt }
+    = "while", "(", expr, ")", stmt
 ;
 
 expr = expr_15
