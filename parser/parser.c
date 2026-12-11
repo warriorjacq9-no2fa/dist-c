@@ -634,6 +634,7 @@ struct ast* expr_13() {
     }
     return left;
 }
+
 struct ast* expr_14() {
     struct ast* left = expr_13();
     if(left == NULL) return NULL;
@@ -657,23 +658,17 @@ struct ast* expr_15() {
     struct ast* left = expr_14();
     if(left == NULL) return NULL;
 
-    while(1) {
-        switch(lex_peek()) {
-            case TOK_COMMA: {
-                lex_consume();
-                struct ast* new = make_ast();
-                new->type = AST_BINARY;
-                new->binary.op = OP_COMMA;
-                new->binary.left = left;
-                struct ast* right = expr_14();
-                if(right == NULL) error("Expected expression");
-                new->binary.right = right;
-                left = new;
-                break;
-            }
-            default: return left;
-        }
+    while(accept(TOK_COMMA)) {
+        struct ast* new = make_ast();
+        new->type = AST_BINARY;
+        new->binary.op = OP_COMMA;
+        new->binary.left = left;
+        struct ast* right = expr_14();
+        if(right == NULL) error("Expected expression");
+        new->binary.right = right;
+        left = new;
     }
+    return left;
 }
 
 struct ast* expr() {
@@ -768,9 +763,7 @@ struct ast* parse_return() {
         struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_RETURN;
-        struct ast* ret = expr();
-        if(ret == NULL) error("Expected expression");
-        new->unary.next = ret;
+        new->unary.next = expr();
         expect(TOK_SEMICOLON);
         return new;
     }
@@ -961,7 +954,6 @@ struct ast* stmt() {
         struct ast* body = make_ast();
         body->type = AST_LIST;
         body->list.op = OP_STMT_BODY;
-        body->list.list = NULL;
         body->list.sz = 0;
         return body;
     }
@@ -1000,12 +992,11 @@ struct ast* arg_list() {
     list->list.op = OP_ARG_LIST;
     struct ast* stmts[1024];
     size_t sz = 0;
-    while(1) {
+    do {
         stmts[sz] = arg();
-        if(stmts[sz] == NULL) break;
+        if(stmts[sz] == NULL) error("Expected argument");
         sz++;
-        if(!accept(TOK_COMMA)) break;
-    }
+    } while(accept(TOK_COMMA));
     list->list.list = malloc(sz * sizeof(struct ast*));
     memcpy(list->list.list, stmts, sz * sizeof(struct ast*));
     list->list.sz = sz;
