@@ -957,6 +957,14 @@ struct ast* stmt() {
         expect(TOK_RBRACE);
         return body;
     }
+    if(accept(TOK_SEMICOLON)) {
+        struct ast* body = make_ast();
+        body->type = AST_LIST;
+        body->list.op = OP_STMT_BODY;
+        body->list.list = NULL;
+        body->list.sz = 0;
+        return body;
+    }
     return NULL;
 }
 
