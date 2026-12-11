@@ -105,6 +105,7 @@ struct ast* expr_0() {
     if((ast = string())) return ast;
     if(accept(TOK_LPAREN)) {
         struct ast* ast = expr();
+        if(ast == NULL) error("Expected expression");
         expect(TOK_RPAREN);
         return ast;
     }
@@ -138,6 +139,10 @@ struct ast* expr_1() {
             }
             case TOK_LPAREN: {
                 lex_consume();
+                struct ast* new = make_ast();
+                new->type = AST_BINARY;
+                new->binary.op = OP_CALL;
+                new->binary.left = left;
                 struct ast* arg = expr_14();
                 if(arg) {
                     struct ast* arg_list = make_ast();
@@ -158,19 +163,9 @@ struct ast* expr_1() {
                     arg_list->list.list = malloc(i * sizeof(struct ast*));
                     memcpy(arg_list->list.list, args, i * sizeof(struct ast*));
 
-                    struct ast* new = make_ast();
-                    new->type = AST_BINARY;
-                    new->binary.op = OP_CALL;
-                    new->binary.left = left;
                     new->binary.right = arg_list;
-                    left = new;
-                } else {
-                    struct ast* new = make_ast();
-                    new->type = AST_UNARY;
-                    new->unary.op = OP_CALL;
-                    new->unary.next = left;
-                    left = new;
                 }
+                left = new;
                 break;
             }
             case TOK_LBRACKET: {
@@ -201,7 +196,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_PRE_INC;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -210,7 +207,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_PRE_DEC;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -219,7 +218,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_UNARY_PLUS;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -228,7 +229,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_UNARY_MINUS;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -237,7 +240,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_BOOLINV;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -246,7 +251,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_LOGINV;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -255,7 +262,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_DEREF;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -264,7 +273,9 @@ struct ast* expr_2() {
             struct ast* new = make_ast();
             new->type = AST_UNARY;
             new->unary.op = OP_REF;
-            new->unary.next = expr_2();
+            struct ast* next = expr_2();
+            if(next == NULL) error("Expected expression");
+            new->unary.next = next;
             left = new;
             break;
         }
@@ -636,7 +647,9 @@ struct ast* expr_14() {
     new->type = AST_BINARY;
     new->binary.op = op;
     new->binary.left = left;
-    new->binary.right = expr_14();
+    struct ast* right = expr_14();
+    if(right == NULL) error("Expected expression");
+    new->binary.right = right;
     return new;
 }
 
@@ -671,12 +684,15 @@ struct ast* parse_while() {
     if(accept(TOK_WHILE)) {
         expect(TOK_LPAREN);
         struct ast* cond = expr();
+        if(cond == NULL) error("Expected expression");
         expect(TOK_RPAREN);
         struct ast* top = make_ast();
         top->type = AST_BINARY;
         top->binary.op = OP_WHILE;
         top->binary.left = cond;
-        top->binary.right = stmt();
+        struct ast* right = stmt();
+        if(right == NULL) error("Expected statement");
+        top->binary.right = right;
         return top;
     }
     return NULL;
@@ -752,7 +768,9 @@ struct ast* parse_return() {
         struct ast* new = make_ast();
         new->type = AST_UNARY;
         new->unary.op = OP_RETURN;
-        new->unary.next = expr();
+        struct ast* ret = expr();
+        if(ret == NULL) error("Expected expression");
+        new->unary.next = ret;
         expect(TOK_SEMICOLON);
         return new;
     }
@@ -767,9 +785,13 @@ struct ast* parse_if() {
         expect(TOK_RPAREN);
 
         struct ast* body = stmt();
+        if(body == NULL) error("Expected statement");
+    
         struct ast* else_body = NULL;
-
-        if(accept(TOK_ELSE)) else_body = stmt();
+        if(accept(TOK_ELSE)) {
+            else_body = stmt();
+            if(else_body == NULL) error("Expected statement");
+        }
 
         struct ast* top = make_ast();
         top->type = AST_TERNARY;
@@ -810,10 +832,12 @@ struct ast* var_decl() {
     struct ast* val = NULL;
     if(accept(TOK_LBRACKET)) {
         arr = expr();
+        if(arr == NULL) error("Expected expression");
         expect(TOK_RBRACKET);
     }
     if(accept(TOK_EQUALS)) {
         val = expr();
+        if(val == NULL) error("Expected expression");
     }
 
     struct ast* var_id = make_ast();
@@ -849,6 +873,7 @@ struct ast* parse_for() {
         struct ast* a3 = expr();
         expect(TOK_RPAREN);
         struct ast* s = stmt();
+        if(s == NULL) error("Expected statement");
 
         struct ast* clause = make_ast();
         clause->type = AST_TERNARY;
@@ -871,6 +896,7 @@ struct ast* parse_for() {
 struct ast* do_while() {
     if(accept(TOK_DO)) {
         struct ast* s = stmt();
+        if(s == NULL) error("Expected statement");
         expect(TOK_WHILE);
         expect(TOK_LPAREN);
         struct ast* e = expr();
@@ -1023,10 +1049,12 @@ struct ast* decl() {
         struct ast* val = NULL;
         if(accept(TOK_LBRACKET)) {
             arr = expr();
+            if(arr == NULL) error("Expected expression");
             expect(TOK_RBRACKET);
         }
         if(accept(TOK_EQUALS)) {
             val = expr();
+            if(val == NULL) error("Expected expression");
         }
 
         struct ast* var_id = make_ast();
