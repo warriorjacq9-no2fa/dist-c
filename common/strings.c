@@ -53,6 +53,7 @@ const char* const op_strings[] = {
     "switch{}",
     "return",
     "if",
+    "label",
     "goto",
     "for",
     "for()",

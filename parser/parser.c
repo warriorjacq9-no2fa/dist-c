@@ -798,6 +798,16 @@ struct ast* parse_if() {
     return NULL;
 }
 
+struct ast* label() {
+    struct ast* i = ident();
+    if(i == NULL) return NULL;
+    struct ast* new = ast_new();
+    new->type = AST_UNARY;
+    new->unary.op = OP_LABEL;
+    new->unary.next = i;
+    return new;
+}
+
 struct ast* parse_goto() {
     if(accept(TOK_GOTO)) {
         struct ast* i = ident();

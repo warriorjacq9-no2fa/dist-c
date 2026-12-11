@@ -19,6 +19,7 @@ stmt
     | do_while
     | for
     | goto
+    | label
     | if
     | return
     | switch
@@ -46,6 +47,9 @@ var_decl = type, ident, [ "[", expr, "]" ], [ "=", expr ]
 ;
 
 goto = "goto", ident, ";"
+;
+
+label = ident, ":"
 ;
 
 if

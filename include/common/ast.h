@@ -82,6 +82,8 @@ enum op {
     OP_RETURN,
 /* parse_if */
     OP_IF,
+/* label */
+    OP_LABEL,
 /* parse_goto */
     OP_GOTO,
 /* parse_for */
