@@ -23,44 +23,45 @@ enum token {
     TOK_NEQ,
 
     TOK_PLUS,
-    TOK_EQPLUS,
     TOK_INC,
 
     TOK_MINUS,
-    TOK_EQMINUS,
     TOK_DEC,
 
     TOK_STAR,
-    TOK_EQMUL,
 
     TOK_DIV,
-    TOK_EQDIV,
 
     TOK_MOD,
-    TOK_EQMOD,
 
     TOK_AMPERSAND,
     TOK_BOOLAND,
-    TOK_EQAND,
 
     TOK_XOR,
-    TOK_EQXOR,
 
     TOK_OR,
     TOK_BOOLOR,
-    TOK_EQOR,
 
     TOK_LESS,
-    TOK_EQLSHIFT,
     TOK_LSHIFT,
     TOK_LEQ,
 
     TOK_GREATER,
-    TOK_EQRSHIFT,
     TOK_RSHIFT,
     TOK_GEQ,
 
     TOK_EQUALS,
+    TOK_EQPLUS,
+    TOK_EQMINUS,
+    TOK_EQMUL,
+    TOK_EQDIV,
+    TOK_EQMOD,
+    TOK_EQLSHIFT,
+    TOK_EQRSHIFT,
+    TOK_EQAND,
+    TOK_EQXOR,
+    TOK_EQOR,
+
     TOK_EQUALTO,
 
     TOK_STR,

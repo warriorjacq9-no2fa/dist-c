@@ -6,6 +6,7 @@
 #include "common/ast.h"
 
 struct ast* expr();
+struct ast* expr_14();
 struct ast* stmt();
 
 struct ast* make_ast() {
@@ -137,7 +138,7 @@ struct ast* expr_1() {
             }
             case TOK_LPAREN: {
                 lex_consume();
-                struct ast* arg = expr();
+                struct ast* arg = expr_14();
                 if(arg) {
                     struct ast* arg_list = make_ast();
                     arg_list->type = AST_LIST;
@@ -148,7 +149,7 @@ struct ast* expr_1() {
                     size_t i = 0;
                     args[i++] = arg;
                     while(accept(TOK_COMMA)) {
-                        arg = expr();
+                        arg = expr_14();
                         if(arg == NULL) error("Expected expression");
                         args[i++] = arg;
                     }
@@ -626,212 +627,17 @@ struct ast* expr_14() {
     struct ast* left = expr_13();
     if(left == NULL) return NULL;
 
-    switch(lex_peek()) {
-        case TOK_EQUALS: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-            struct ast* right = expr_14();
-            if(right == NULL) error("Expected expression");
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQPLUS: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_ADD;
-            right->binary.left = left;
-            right->binary.right = val;
+    enum token tok = lex_peek();
+    enum op op = (tok - TOK_EQUALS) + OP_ASSIGN;
+    if(op < OP_ASSIGN || op > OP_ASSIGN_OR) return left;
+    lex_consume();
 
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQMINUS: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_SUB;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQMUL: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_MUL;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQDIV: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_DIV;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQMOD: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_MOD;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQLSHIFT: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_LSHIFT;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQRSHIFT: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_RSHIFT;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQAND: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_AND;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQXOR: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_XOR;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        case TOK_EQOR: {
-            lex_consume();
-            struct ast* new = make_ast();
-            new->type = AST_BINARY;
-            new->binary.op = OP_ASSIGN;
-            new->binary.left = left;
-        
-            struct ast* val = expr_14();
-            if(val == NULL) error("Expected expression");
-            struct ast* right = make_ast();
-            right->type = AST_BINARY;
-            right->binary.op = OP_OR;
-            right->binary.left = left;
-            right->binary.right = val;
-
-            new->binary.right = right;
-            left = new;
-            break;
-        }
-        default: break;
-    }
-    return left;
+    struct ast* new = make_ast();
+    new->type = AST_BINARY;
+    new->binary.op = op;
+    new->binary.left = left;
+    new->binary.right = expr_14();
+    return new;
 }
 
 struct ast* expr_15() {
@@ -1259,6 +1065,7 @@ struct ast* program() {
     body->list.list = malloc(sz * sizeof(struct ast*));
     memcpy(body->list.list, decls, sz * sizeof(struct ast*));
     body->list.sz = sz;
+    expect(TOK_EOF);
 
     return body;
 }

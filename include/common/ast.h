@@ -57,6 +57,16 @@ enum op {
     OP_TERNARY,
 /* expr_14 */
     OP_ASSIGN,
+    OP_ASSIGN_ADD,
+    OP_ASSIGN_SUB,
+    OP_ASSIGN_MUL,
+    OP_ASSIGN_DIV,
+    OP_ASSIGN_MOD,
+    OP_ASSIGN_LSHIFT,
+    OP_ASSIGN_RSHIFT,
+    OP_ASSIGN_AND,
+    OP_ASSIGN_XOR,
+    OP_ASSIGN_OR,
 /* expr_15 */
     OP_COMMA,
 /* parse_while */
