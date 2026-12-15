@@ -1,12 +1,13 @@
-#include "common/vec.h"
 #include <stdlib.h>
 #include <string.h>
+#include "common/vec.h"
+#include "common/util.h"
 
 struct vec* vec_new(size_t sz) {
-    struct vec* v = malloc(sizeof(struct vec));
+    struct vec* v = xmalloc(sizeof(struct vec));
     v->sz = sz;
     v->cap = (sz <= 8) ? 8 : (1U << (32 - __builtin_clz(sz - 1)));
-    v->data = calloc(1, sizeof(void*) * v->cap);
+    v->data = xcalloc(1, sizeof(void*) * v->cap);
     return v;
 }
 
@@ -34,13 +35,13 @@ void vec_set(struct vec* v, size_t i, void* d) {
 void vec_put(struct vec* v, void* d) {
     if(v->sz >= v->cap) {
         v->cap *= 2;
-        v->data = realloc(v->data, sizeof(void*) * v->cap);
+        v->data = xrealloc(v->data, sizeof(void*) * v->cap);
     }
     v->data[v->sz++] = d;
 }
 
 void** vec_array(struct vec* v) {
-    void** arr = malloc(sizeof(void*) * v->sz);
+    void** arr = xmalloc(sizeof(void*) * v->sz);
     memcpy(arr, v->data, sizeof(void*) * v->sz);
     return arr;
 }

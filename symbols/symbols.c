@@ -1,15 +1,16 @@
-#include "symbols/symbols.h"
-#include "symbols/types.h"
-#include "common/dict.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include "symbols/symbols.h"
+#include "symbols/types.h"
+#include "common/dict.h"
+#include "common/util.h"
 
 struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
     switch(ast->unary.op) {
         case OP_FUNC_PROTO: {
-            struct symbol* s = malloc(sizeof(struct symbol));
+            struct symbol* s = xmalloc(sizeof(struct symbol));
             struct type* t = get_type(ast);
             s->type = t;
             s->storage = S_GLOBAL;
@@ -17,7 +18,7 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
             return s;
         }
         case OP_VAR_PROTO: {
-            struct symbol* s = malloc(sizeof(struct symbol));
+            struct symbol* s = xmalloc(sizeof(struct symbol));
             struct type* t = get_type(ast);
             s->type = t;
             if(stack) {
@@ -30,7 +31,7 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
             return s;
         }
         case OP_ARG: {
-            struct symbol* s = malloc(sizeof(struct symbol));
+            struct symbol* s = xmalloc(sizeof(struct symbol));
             struct type* t = get_type(ast);
             s->type = t;
             s->storage = S_ARG;
@@ -62,7 +63,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
     switch(ast->unary.op) {
         case OP_PROGRAM: {
-            struct scope* s = malloc(sizeof(struct scope));
+            struct scope* s = xmalloc(sizeof(struct scope));
             s->parent = parent;
             s->symbols = dict_new(ast->list.sz);
             for(size_t i = 0; i < ast->list.sz; i++) {
@@ -77,7 +78,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
             return s;
         }
         case OP_FUNC_PROTO: {
-            struct scope* s = malloc(sizeof(struct scope));
+            struct scope* s = xmalloc(sizeof(struct scope));
             s->parent = parent;
             struct ast* args = ast->ternary.center;
             s->symbols = dict_new(args->list.sz);
@@ -95,7 +96,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
         case OP_FUNC_BODY:
         case OP_STMT_BODY:
         case OP_SWITCH_BODY: {
-            struct scope* s = malloc(sizeof(struct scope));
+            struct scope* s = xmalloc(sizeof(struct scope));
             s->parent = parent;
             s->symbols = dict_new(0);
             for(size_t i = 0; i < ast->list.sz; i++) {
@@ -121,7 +122,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
             struct ast* decl = ast->binary.left->ternary.left;
             struct symbol* sym = get_symbol(decl, true, 0);
             if(sym) {
-                struct scope* s = malloc(sizeof(struct scope));
+                struct scope* s = xmalloc(sizeof(struct scope));
                 s->parent = parent;
                 s->symbols = dict_new(1);
                 char* k = get_name(decl);

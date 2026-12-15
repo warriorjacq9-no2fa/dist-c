@@ -4,11 +4,12 @@
 #include <string.h>
 #include <stdio.h>
 #include "common/dict.h"
+#include "common/util.h"
 
 struct dict* dict_new(size_t sz) {
-    struct dict* dict = calloc(1, sizeof(struct dict) + sz * sizeof(size_t));
-    dict->k = calloc(1, sizeof(struct array) + sz * sizeof(void*));
-    dict->v = calloc(1, sizeof(struct array) + sz * sizeof(void*));
+    struct dict* dict = xcalloc(1, sizeof(struct dict) + sz * sizeof(size_t));
+    dict->k = xcalloc(1, sizeof(struct array) + sz * sizeof(void*));
+    dict->v = xcalloc(1, sizeof(struct array) + sz * sizeof(void*));
     dict->sz = sz;
     return dict;
 }
@@ -32,12 +33,12 @@ void dict_shallow_free(struct dict* dict) {
 
 /* Append src onto dict and destroy src */
 struct dict* dict_append(struct dict* dest, struct dict* src) {
-    dest = realloc(dest, sizeof(struct dict) + (dest->sz + src->sz) * sizeof(size_t));
+    dest = xrealloc(dest, sizeof(struct dict) + (dest->sz + src->sz) * sizeof(size_t));
 
     size_t sz = sizeof(struct array) + (dest->sz + src->sz) * sizeof(void*);
 
-    dest->k = realloc(dest->k, sz);
-    dest->v = realloc(dest->v, sz);
+    dest->k = xrealloc(dest->k, sz);
+    dest->v = xrealloc(dest->v, sz);
 
     memcpy(&dest->k->data[dest->sz], src->k->data, src->sz * sizeof(void*));
     memcpy(&dest->v->data[dest->sz], src->v->data, src->sz * sizeof(void*));

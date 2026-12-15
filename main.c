@@ -4,6 +4,7 @@
 #include "parser/parser.h"
 #include "common/ast.h"
 #include "symbols/test.h"
+#include "common/util.h"
 
 int main(int argc, char* argv[]) {
     if(argc != 2) {
@@ -29,7 +30,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    char* data = malloc(size + 1);
+    char* data = xmalloc(size + 1);
 
     if(fread(data, 1, size, fp) != size) {
         perror("Read failed");

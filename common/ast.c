@@ -2,9 +2,10 @@
 #include <string.h>
 #include <stdio.h>
 #include "common/ast.h"
+#include "common/util.h"
 
 struct ast* ast_new() {
-    struct ast* ast = calloc(1, sizeof(struct ast));
+    struct ast* ast = xcalloc(1, sizeof(struct ast));
     return ast;
 }
 
