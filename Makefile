@@ -14,6 +14,7 @@ SRCS = \
 common/ast.c \
 common/dict.c \
 common/strings.c \
+common/vec.c \
 \
 parser/lexer.c \
 parser/parser.c \

@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
+#include "common/vec.h"
 #include "parser/lexer.h"
 #include "common/ast.h"
 
@@ -149,19 +150,17 @@ struct ast* expr_1() {
                     arg_list->type = AST_LIST;
                     arg_list->list.op = OP_CALL_ARGS;
                     
-                    struct ast* args[256];
-                    memset(args, 0, sizeof(args));
-                    size_t i = 0;
-                    args[i++] = arg;
+                    struct vec* args = vec_new(1);
+                    vec_set(args, 0, arg);
                     while(accept(TOK_COMMA)) {
                         arg = expr_14();
                         if(arg == NULL) error("Expected expression");
-                        args[i++] = arg;
+                        vec_put(args, arg);
                     }
                     expect(TOK_RPAREN);
-                    arg_list->list.sz = i;
-                    arg_list->list.list = malloc(i * sizeof(struct ast*));
-                    memcpy(arg_list->list.list, args, i * sizeof(struct ast*));
+                    arg_list->list.sz = args->sz;
+                    arg_list->list.list = (struct ast**)vec_array(args);
+                    vec_shallow_free(args);
 
                     new->binary.right = arg_list;
                 }
@@ -731,21 +730,20 @@ struct ast* parse_switch() {
         struct ast* body = make_ast();
         body->type = AST_LIST;
         body->list.op = OP_SWITCH_BODY;
-        struct ast* labels[1024];
-        size_t sz = 0;
+        struct vec* labels = vec_new(0);
         while(1) {
-            labels[sz] = parse_case();
-            if(labels[sz] == NULL) labels[sz] = parse_default();
-            if(labels[sz] == NULL) labels[sz] = stmt();
-            if(labels[sz] == NULL) break;
-            else sz++;
+            struct ast* label = parse_case();
+            if(label == NULL) label = parse_default();
+            if(label == NULL) label = stmt();
+            if(label == NULL) break;
+            else vec_put(labels, label);
         }
 
         expect(TOK_RBRACE);
 
-        body->list.list = malloc(sz * sizeof(struct ast*));
-        memcpy(body->list.list, labels, sz * sizeof(struct ast*));
-        body->list.sz = sz;
+        body->list.sz = labels->sz;
+        body->list.list = (struct ast**)vec_array(labels);
+        vec_shallow_free(labels);
 
         struct ast* top = make_ast();
         top->type = AST_BINARY;
@@ -951,12 +949,14 @@ struct ast* stmt() {
         struct ast* body = make_ast();
         body->type = AST_LIST;
         body->list.op = OP_STMT_BODY;
-        struct ast* stmts[1024];
-        size_t sz = 0;
-        while((stmts[sz] = stmt())) sz++;
-        body->list.list = malloc(sz * sizeof(struct ast*));
-        memcpy(body->list.list, stmts, sz * sizeof(struct ast*));
-        body->list.sz = sz;
+        struct vec* stmts = vec_new(0);
+        struct ast* s;
+        while((s = stmt())) vec_put(stmts, s);
+
+        body->list.sz = stmts->sz;
+        body->list.list = (struct ast**)vec_array(stmts);
+        vec_shallow_free(stmts);
+
         expect(TOK_RBRACE);
         return body;
     }
@@ -1000,16 +1000,18 @@ struct ast* arg_list() {
     struct ast* list = make_ast();
     list->type = AST_LIST;
     list->list.op = OP_ARG_LIST;
-    struct ast* stmts[1024];
-    size_t sz = 0;
+
+    struct vec* args = vec_new(0);
     do {
-        stmts[sz] = arg();
-        if(stmts[sz] == NULL) error("Expected argument");
-        sz++;
+        struct ast* a = arg();
+        if(a == NULL) error("Expected argument");
+        vec_put(args, a);
     } while(accept(TOK_COMMA));
-    list->list.list = malloc(sz * sizeof(struct ast*));
-    memcpy(list->list.list, stmts, sz * sizeof(struct ast*));
-    list->list.sz = sz;
+
+    list->list.sz = args->sz;
+    list->list.list = (struct ast**)vec_array(args);
+    vec_shallow_free(args);
+
     return list;
 }
 
@@ -1040,12 +1042,16 @@ struct ast* decl() {
             struct ast* body = make_ast();
             body->type = AST_LIST;
             body->list.op = OP_FUNC_BODY;
-            struct ast* stmts[1024];
-            size_t sz = 0;
-            while((stmts[sz] = stmt())) sz++;
-            body->list.list = malloc(sz * sizeof(struct ast*));
-            memcpy(body->list.list, stmts, sz * sizeof(struct ast*));
-            body->list.sz = sz;
+
+            struct vec* stmts = vec_new(0);
+
+            struct ast* s;
+            while((s = stmt())) vec_put(stmts, s);
+
+            body->list.sz = stmts->sz;
+            body->list.list = (struct ast**)vec_array(stmts);
+            vec_shallow_free(stmts);
+
             expect(TOK_RBRACE);
             new->ternary.right = body;
             return new;
@@ -1096,12 +1102,16 @@ struct ast* program() {
     struct ast* body = make_ast();
     body->type = AST_LIST;
     body->list.op = OP_PROGRAM;
-    struct ast* decls[1024];
-    size_t sz = 0;
-    while((decls[sz] = decl())) sz++;
-    body->list.list = malloc(sz * sizeof(struct ast*));
-    memcpy(body->list.list, decls, sz * sizeof(struct ast*));
-    body->list.sz = sz;
+
+    struct vec* decls = vec_new(0);
+
+    struct ast* d;
+    while((d = decl())) vec_put(decls, d);
+
+    body->list.sz = decls->sz;
+    body->list.list = (struct ast**)vec_array(decls);
+    vec_shallow_free(decls);
+
     expect(TOK_EOF);
 
     return body;
