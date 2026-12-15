@@ -5,7 +5,8 @@
 struct vec* vec_new(size_t sz) {
     struct vec* v = malloc(sizeof(struct vec));
     v->sz = sz;
-    v->data = calloc(1, sizeof(void*) * sz);
+    v->cap = (sz <= 8) ? 8 : (1U << (32 - __builtin_clz(sz - 1)));
+    v->data = calloc(1, sizeof(void*) * v->cap);
     return v;
 }
 
@@ -21,19 +22,21 @@ void vec_free(struct vec* v) {
 }
 
 void* vec_get(struct vec* v, size_t i) {
+    if(i >= v->sz) return NULL;
     return v->data[i];
 }
 
 void vec_set(struct vec* v, size_t i, void* d) {
-    free(v->data[i]);
+    if(i >= v->sz) return;
     v->data[i] = d;
 }
 
 void vec_put(struct vec* v, void* d) {
-    size_t new_sz = v->sz + 1;
-    v->data = realloc(v->data, sizeof(void*) * new_sz);
-    v->data[v->sz] = d;
-    v->sz = new_sz;
+    if(v->sz >= v->cap) {
+        v->cap *= 2;
+        v->data = realloc(v->data, sizeof(void*) * v->cap);
+    }
+    v->data[v->sz++] = d;
 }
 
 void** vec_array(struct vec* v) {

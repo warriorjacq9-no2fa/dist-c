@@ -5,6 +5,7 @@
 
 struct vec {
     size_t sz;
+    size_t cap;
     void** data;
 };
 
