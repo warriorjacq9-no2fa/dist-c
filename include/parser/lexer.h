@@ -81,6 +81,7 @@ enum token {
     TOK_WHILE,
 
     TOK_IDENT,
+    TOK_CLASSIFIER,
 
     TOK_EOF,
 };

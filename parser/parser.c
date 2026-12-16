@@ -1,7 +1,5 @@
 #include <stdio.h>
 #include <stdbool.h>
-#include <string.h>
-#include <stdlib.h>
 #include "common/vec.h"
 #include "parser/lexer.h"
 #include "common/ast.h"
@@ -75,27 +73,14 @@ struct ast* ident() {
     return NULL;
 }
 
-struct ast* type() {
-    struct ast* id = ident();
-    if(id == NULL) return NULL;
-    struct ast* ast = make_ast();
-    ast->type = AST_UNARY;
-    ast->unary.op = OP_TYPE;
-
-    char data[256];
-    strcpy(data, id->ident.value);
-    ast_free(id);
-
-    int i = strlen(data);
-    while(accept(TOK_STAR)) {
-        data[i] = '*';
-        i++;
+struct ast* classifier() {
+    if(accept(TOK_CLASSIFIER)) {
+        struct ast* ast = make_ast();
+        ast->type = AST_IDENT;
+        ast->ident.value = lex_get_ident();
+        return ast;
     }
-    ast->unary.next = make_ast();
-    ast->unary.next->type = AST_IDENT;
-    ast->unary.next->ident.value = strdup(data);
-
-    return ast;
+    return NULL;
 }
 
 struct ast* expr_0() {
@@ -819,16 +804,39 @@ struct ast* parse_goto() {
     return NULL;
 }
 
-struct ast* var_decl() {
+struct ast* ident_list() {
     size_t pos = lex_get_pos();
-    struct ast* t = type();
-    if(t == NULL) return NULL;
-    struct ast* id = ident();
-    if(id == NULL) {
+    struct ast* i = ident();
+    if(i == NULL) i = classifier();
+    if(i == NULL) return NULL;
+    
+    struct vec* v = vec_new(1);
+    vec_set(v, 0, i);
+
+    while((i = ident()) || (i = classifier()))
+        vec_put(v, i);
+
+    if(v->sz < 2) {
+        for(size_t i = 0; i < v->sz; i++) {
+            ast_free(vec_get(v, i));
+        }
+        vec_shallow_free(v);
         lex_set_pos(pos);
-        ast_free(t);
         return NULL;
     }
+
+    struct ast* new = make_ast();
+    new->type = AST_LIST;
+    new->list.op = OP_TYPE;
+    new->list.sz = v->sz;
+    new->list.list = (struct ast**)vec_array(v);
+    vec_shallow_free(v);
+    return new;
+}
+
+struct ast* var_decl() {
+    struct ast* i_list = ident_list();
+    if(i_list == NULL) return NULL;
     struct ast* arr = NULL;
     struct ast* val = NULL;
     if(accept(TOK_LBRACKET)) {
@@ -840,26 +848,14 @@ struct ast* var_decl() {
         val = expr();
         if(val == NULL) error("Expected expression");
     }
-
-    struct ast* var_id = make_ast();
-    var_id->type = AST_BINARY;
-    var_id->binary.op = OP_VAR_ID;
-    var_id->binary.left = t;
-    var_id->binary.right = id;
         
     struct ast* new = make_ast();
-    new->type = AST_BINARY;
-    new->binary.op = OP_VAR_PROTO;
-    new->binary.left = var_id;
+    new->type = AST_TERNARY;
+    new->ternary.op = OP_VAR_PROTO;
+    new->ternary.left = i_list;
+    new->ternary.center = arr;
+    new->ternary.right = val;
 
-    if(arr || val) {
-        struct ast* body = make_ast();
-        body->type = AST_BINARY;
-        body->binary.op = OP_VAR_BODY;
-        body->binary.left = arr;
-        body->binary.right = val;
-        new->binary.right = body;
-    }
     return new;
 }
 
@@ -929,14 +925,6 @@ struct ast* parse_break() {
 
 struct ast* stmt() {
     struct ast* a;
-    if((a = var_decl())) {
-        expect(TOK_SEMICOLON);
-        return a;
-    }
-    if((a = expr())) {
-        expect(TOK_SEMICOLON);
-        return a;
-    }
     if((a = parse_break())) return a;
     if((a = do_while())) return a;
     if((a = parse_for())) return a;
@@ -945,6 +933,14 @@ struct ast* stmt() {
     if((a = parse_return())) return a;
     if((a = parse_switch())) return a;
     if((a = parse_while())) return a;
+    if((a = var_decl())) {
+        expect(TOK_SEMICOLON);
+        return a;
+    }
+    if((a = expr())) {
+        expect(TOK_SEMICOLON);
+        return a;
+    }
     if(accept(TOK_LBRACE)) {
         struct ast* body = make_ast();
         body->type = AST_LIST;
@@ -971,10 +967,8 @@ struct ast* stmt() {
 }
 
 struct ast* arg() {
-    struct ast* t = type();
-    if(t == NULL) return NULL;
-    struct ast* id = ident();
-    if(id == NULL) error("Expected identifier");
+    struct ast* i_list = ident_list();
+    if(i_list == NULL) error("Expected identifier or identifiers");
 
     int array = 0;
     if(accept(TOK_LBRACKET)) {
@@ -983,15 +977,14 @@ struct ast* arg() {
     }
     
     struct ast* new = make_ast();
-    new->type = AST_TERNARY;
-    new->ternary.op = OP_ARG;
-    new->ternary.left = t;
-    new->ternary.center = id;
+    new->type = AST_BINARY;
+    new->binary.op = OP_ARG;
+    new->binary.left = i_list;
 
     struct ast* right = make_ast();
     right->type = AST_NUMBER;
     right->number.value = array;
-    new->ternary.right = right;
+    new->binary.right = right;
 
     return new;
 }
@@ -1004,7 +997,7 @@ struct ast* arg_list() {
     struct vec* args = vec_new(0);
     do {
         struct ast* a = arg();
-        if(a == NULL) error("Expected argument");
+        if(a == NULL) break;
         vec_put(args, a);
     } while(accept(TOK_COMMA));
 
@@ -1018,10 +1011,8 @@ struct ast* arg_list() {
 struct ast* tmp();
 
 struct ast* decl() {
-    struct ast* t = type();
-    if(t == NULL) return NULL;
-    struct ast* id = ident();
-    if(id == NULL) error("Expected identifier");
+    struct ast* i_list = ident_list();
+    if(i_list == NULL) return NULL;
     if(accept(TOK_LPAREN)) { // function
         struct ast* args = arg_list();
         expect(TOK_RPAREN);
@@ -1029,13 +1020,7 @@ struct ast* decl() {
         new->type = AST_TERNARY;
         new->ternary.op = OP_FUNC_PROTO;
 
-        struct ast* func_id = make_ast();
-        func_id->type = AST_BINARY;
-        func_id->binary.op = OP_FUNC_ID;
-        func_id->binary.left = t;
-        func_id->binary.right = id;
-
-        new->ternary.left = func_id;
+        new->ternary.left = i_list;
         new->ternary.center = args;
 
         if(accept(TOK_LBRACE)) {
@@ -1071,26 +1056,14 @@ struct ast* decl() {
             val = expr();
             if(val == NULL) error("Expected expression");
         }
-
-        struct ast* var_id = make_ast();
-        var_id->type = AST_BINARY;
-        var_id->binary.op = OP_VAR_ID;
-        var_id->binary.left = t;
-        var_id->binary.right = id;
             
         struct ast* new = make_ast();
-        new->type = AST_BINARY;
-        new->binary.op = OP_VAR_PROTO;
-        new->binary.left = var_id;
+        new->type = AST_TERNARY;
+        new->ternary.op = OP_VAR_PROTO;
+        new->ternary.left = i_list;
+        new->ternary.center = arr;
+        new->ternary.right = val;
 
-        if(arr || val) {
-            struct ast* body = make_ast();
-            body->type = AST_BINARY;
-            body->binary.op = OP_VAR_BODY;
-            body->binary.left = arr;
-            body->binary.right = val;
-            new->binary.right = body;
-        }
         expect(TOK_SEMICOLON);
 
         return new;

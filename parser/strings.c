@@ -57,5 +57,6 @@ const char* const token_strings[] = {
     "switch",
     "while",
     "identifier",
+    "classifier",
     "end of file"
 };

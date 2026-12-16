@@ -44,6 +44,8 @@ int main(int argc, char* argv[]) {
     lex_init(data);
     struct ast* ast = program();
 
+    ast_print(ast);
+
     test_get_symbols(ast);
 
     free(data);

@@ -2,8 +2,25 @@
 #include <string.h>
 #include <stdbool.h>
 #include "symbols/symbols.h"
+#include "common/ast.h"
 #include "common/dict.h"
 #include "common/util.h"
+
+char* get_name(struct ast* ast) {
+    if(ast == NULL || ast->type < AST_UNARY) return NULL;
+    switch(ast->unary.op) {
+        case OP_VAR_PROTO:
+        case OP_FUNC_PROTO: {
+            struct ast* i_list = ast->ternary.left;
+            return strdup(i_list->list.list[i_list->list.sz - 1]->ident.value);
+        }
+        case OP_ARG: {
+            struct ast* i_list = ast->binary.left;
+            return strdup(i_list->list.list[i_list->list.sz - 1]->ident.value);
+        }
+        default: return NULL;
+    }
+}
 
 struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
@@ -11,7 +28,7 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
         case OP_FUNC_PROTO: {
             struct symbol* s = xmalloc(sizeof(struct symbol));
             s->storage = S_GLOBAL;
-            s->s_id.global.label = strdup(ast->ternary.left->binary.right->ident.value);
+            s->s_id.global.label = get_name(ast);
             return s;
         }
         case OP_VAR_PROTO: {
@@ -21,7 +38,9 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
                 s->s_id.stack.off = i;
             } else {
                 s->storage = S_GLOBAL;
-                s->s_id.global.label = strdup(ast->binary.left->binary.right->ident.value);
+                struct ast* i_list = ast->ternary.left;
+                s->s_id.global.label =
+                    strdup(i_list->list.list[i_list->list.sz - 1]->ident.value);
             }
             return s;
         }
@@ -30,22 +49,6 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
             s->storage = S_ARG;
             s->s_id.arg.idx = i;
             return s;
-        }
-        default: return NULL;
-    }
-}
-
-char* get_name(struct ast* ast) {
-    if(ast == NULL || ast->type < AST_UNARY) return NULL;
-    switch(ast->unary.op) {
-        case OP_FUNC_PROTO: {
-            return strdup(ast->ternary.left->binary.right->ident.value);
-        }
-        case OP_VAR_PROTO: {
-            return strdup(ast->binary.left->binary.right->ident.value);
-        }
-        case OP_ARG: {
-            return strdup(ast->ternary.center->ident.value);
         }
         default: return NULL;
     }
