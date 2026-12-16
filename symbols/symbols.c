@@ -2,7 +2,6 @@
 #include <string.h>
 #include <stdbool.h>
 #include "symbols/symbols.h"
-#include "symbols/types.h"
 #include "common/dict.h"
 #include "common/util.h"
 
@@ -11,16 +10,12 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
     switch(ast->unary.op) {
         case OP_FUNC_PROTO: {
             struct symbol* s = xmalloc(sizeof(struct symbol));
-            struct type* t = get_type(ast);
-            s->type = t;
             s->storage = S_GLOBAL;
             s->s_id.global.label = strdup(ast->ternary.left->binary.right->ident.value);
             return s;
         }
         case OP_VAR_PROTO: {
             struct symbol* s = xmalloc(sizeof(struct symbol));
-            struct type* t = get_type(ast);
-            s->type = t;
             if(stack) {
                 s->storage = S_STACK;
                 s->s_id.stack.off = i;
@@ -32,8 +27,6 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
         }
         case OP_ARG: {
             struct symbol* s = xmalloc(sizeof(struct symbol));
-            struct type* t = get_type(ast);
-            s->type = t;
             s->storage = S_ARG;
             s->s_id.arg.idx = i;
             return s;

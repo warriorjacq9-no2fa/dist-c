@@ -3,7 +3,6 @@
 
 #include "common/ast.h"
 #include "common/dict.h"
-#include "symbols/types.h"
 #include <stddef.h>
 
 struct scope {

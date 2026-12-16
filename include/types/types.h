@@ -34,6 +34,7 @@ struct generic_info {
 
 struct type {
     enum kind kind;
+    char* name;
     struct generic_info* g;
     union {
         struct {

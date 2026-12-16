@@ -23,7 +23,6 @@ parser/strings.c \
 \
 symbols/symbols.c \
 symbols/test.c \
-symbols/types.c \
 \
 main.c
 

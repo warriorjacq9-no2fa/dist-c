@@ -1,5 +1,4 @@
 #include "symbols/symbols.h"
-#include "symbols/types.h"
 #include "common/ast.h"
 #include "common/dict.h"
 #include <stdio.h>
@@ -45,7 +44,6 @@ void _test_get_symbols(struct ast* ast, struct scope* parent) {
     if(s != parent) {
         for(size_t i = 0; i < s->symbols->sz; i++) {
             struct symbol* sym = s->symbols->v->data[i];
-            free_type(sym->type);
             if(sym->storage == S_GLOBAL) free(sym->s_id.global.label);
         }
         dict_free(s->symbols);
