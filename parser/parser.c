@@ -73,16 +73,6 @@ struct ast* ident() {
     return NULL;
 }
 
-struct ast* classifier() {
-    if(accept(TOK_CLASSIFIER)) {
-        struct ast* ast = make_ast();
-        ast->type = AST_IDENT;
-        ast->ident.value = lex_get_ident();
-        return ast;
-    }
-    return NULL;
-}
-
 struct ast* expr_0() {
     struct ast* ast;
     if((ast = ident())) return ast;
@@ -804,17 +794,23 @@ struct ast* parse_goto() {
     return NULL;
 }
 
-struct ast* ident_list() {
+struct ast* type_list() {
     size_t pos = lex_get_pos();
-    struct ast* i = ident();
-    if(i == NULL) i = classifier();
-    if(i == NULL) return NULL;
-    
-    struct vec* v = vec_new(1);
-    vec_set(v, 0, i);
+    struct vec* v = vec_new(0);
 
-    while((i = ident()) || (i = classifier()))
+    struct ast* i;
+    while(1) {
+        if(accept(TOK_STAR)) {
+            struct ast* new = make_ast();
+            new->type = AST_CHR;
+            new->chr.value = '*';
+            vec_put(v, new);
+            continue;
+        }
+        i = ident();
+        if(i == NULL) break;
         vec_put(v, i);
+    }
 
     if(v->sz < 2) {
         for(size_t i = 0; i < v->sz; i++) {
@@ -835,8 +831,8 @@ struct ast* ident_list() {
 }
 
 struct ast* var_decl() {
-    struct ast* i_list = ident_list();
-    if(i_list == NULL) return NULL;
+    struct ast* t_list = type_list();
+    if(t_list == NULL) return NULL;
     struct ast* arr = NULL;
     struct ast* val = NULL;
     if(accept(TOK_LBRACKET)) {
@@ -852,7 +848,7 @@ struct ast* var_decl() {
     struct ast* new = make_ast();
     new->type = AST_TERNARY;
     new->ternary.op = OP_VAR_PROTO;
-    new->ternary.left = i_list;
+    new->ternary.left = t_list;
     new->ternary.center = arr;
     new->ternary.right = val;
 
@@ -967,8 +963,8 @@ struct ast* stmt() {
 }
 
 struct ast* arg() {
-    struct ast* i_list = ident_list();
-    if(i_list == NULL) error("Expected identifier or identifiers");
+    struct ast* t_list = type_list();
+    if(t_list == NULL) error("Expected identifier or identifiers");
 
     int array = 0;
     if(accept(TOK_LBRACKET)) {
@@ -979,7 +975,7 @@ struct ast* arg() {
     struct ast* new = make_ast();
     new->type = AST_BINARY;
     new->binary.op = OP_ARG;
-    new->binary.left = i_list;
+    new->binary.left = t_list;
 
     struct ast* right = make_ast();
     right->type = AST_NUMBER;
@@ -1011,8 +1007,8 @@ struct ast* arg_list() {
 struct ast* tmp();
 
 struct ast* decl() {
-    struct ast* i_list = ident_list();
-    if(i_list == NULL) return NULL;
+    struct ast* t_list = type_list();
+    if(t_list == NULL) return NULL;
     if(accept(TOK_LPAREN)) { // function
         struct ast* args = arg_list();
         expect(TOK_RPAREN);
@@ -1020,7 +1016,7 @@ struct ast* decl() {
         new->type = AST_TERNARY;
         new->ternary.op = OP_FUNC_PROTO;
 
-        new->ternary.left = i_list;
+        new->ternary.left = t_list;
         new->ternary.center = args;
 
         if(accept(TOK_LBRACE)) {
@@ -1060,7 +1056,7 @@ struct ast* decl() {
         struct ast* new = make_ast();
         new->type = AST_TERNARY;
         new->ternary.op = OP_VAR_PROTO;
-        new->ternary.left = i_list;
+        new->ternary.left = t_list;
         new->ternary.center = arr;
         new->ternary.right = val;
 

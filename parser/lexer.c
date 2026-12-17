@@ -196,14 +196,11 @@ top:
         return TOK_NUMBER;
     }
     if(isalpha(c) || c == '_') {
-        enum token t = TOK_IDENT;
         size_t i = 0;
         ident_val[i++] = c;
         while(*pos < data_sz &&
-            (isalpha(data[*pos]) || isdigit(data[*pos])
-            || data[*pos] == '_' || data[*pos] == '*')
+            (isalpha(data[*pos]) || isdigit(data[*pos]) || data[*pos] == '_')
         ) {
-            if(data[*pos] == '*') t = TOK_CLASSIFIER;
             ident_val[i++] = data[(*pos)++];
         }
         ident_val[i] = '\0';
@@ -219,7 +216,7 @@ top:
         if(strcmp(ident_val, "return") == 0) return TOK_RETURN;
         if(strcmp(ident_val, "switch") == 0) return TOK_SWITCH;
         if(strcmp(ident_val, "while") == 0) return TOK_WHILE;
-        return t;
+        return TOK_IDENT;
     }
 
     error("Unknown token");

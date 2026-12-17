@@ -1,75 +1,84 @@
 #ifndef TYPES_H
 #define TYPES_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
-enum kind {
-    K_PRIMITIVE,
-    K_POINTER,
-    K_ARRAY,
-    K_UNION,
-    K_STRUCT,
-    K_ENUM,
-    K_FUNC,
-    K_METHOD,
-    K_INTERFACE
+enum type_kind {
+    TYPE_PRIMITIVE,
+    TYPE_POINTER,
+    TYPE_ARRAY,
+    TYPE_UNION,
+    TYPE_STRUCT,
+    TYPE_ENUM,
+    TYPE_FUNC,
+    TYPE_INTERFACE
 };
 
-struct generic_param {
+enum type_qualifiers {
+    TQ_CONST = 1 << 0,
+    TQ_VOLATILE = 1 << 1,
+    TQ_RESTRICT = 1 << 2,
+    TQ_ATOMIC = 1 << 3,
+};
+
+struct type_use {
+    unsigned quals;
+    struct type* type;
+};
+
+struct type_member {
     char* name;
-    struct type* constraint;
+    struct type_use type;
 };
 
-struct generic_arg {
-    struct type* arg;
+struct aggregate_type {
+    size_t n_members;
+    struct type_member* members;
 };
 
-struct generic_info {
-    size_t n_params;
-    struct generic_arg** params;
+enum array_kind {
+    AK_CONSTANT,
+    AK_INCOMPLETE,
+    AK_VARIABLE
+};
 
+struct array_type {
+    enum array_kind k;
+    size_t len;
+    struct type_use elem;
+};
+
+struct func_type {
+    struct type_use ret;
     size_t n_args;
-    struct generic_arg** args;
+    struct type_use* args;
+};
+
+struct enumerator {
+    char* name;
+    int value;
+};
+
+struct enum_type {
+    struct type* type;
+    size_t n_vals;
+    struct enumerator* vals;
 };
 
 struct type {
-    enum kind kind;
-    char* name;
-    struct generic_info* g;
+    enum type_kind kind;
     union {
         struct {
-            size_t sz;
+            size_t size;
         } primitive;
         struct {
-            struct type* stored;
+            struct type_use stored;
         } pointer;
-        struct {
-            size_t len;
-            struct type* stored;
-        } array;
-        struct {
-            struct type** members;
-        } k_union;
-        struct {
-            struct type** members;
-        } k_struct;
-        struct {
-            struct type** members;
-        } k_enum;
-        struct {
-            struct type* ret;
-            size_t n_args;
-            struct type** args;
-        } func;
-        struct {
-            struct type* parent;
-            struct type* ret;
-            size_t n_args;
-            struct type** args;
-        } method;
-        struct {
-            struct type** members;
-        } interface;
+        struct array_type array;
+        struct aggregate_type agg;
+        struct func_type func;
+        struct enum_type t_enum;
     };
 };
 
