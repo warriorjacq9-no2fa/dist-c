@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
 
     ast_print(ast);
 
-    test_get_symbols(ast);
+    test_symbols(ast);
 
     free(data);
     ast_free(ast);

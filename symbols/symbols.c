@@ -22,32 +22,14 @@ char* get_name(struct ast* ast) {
     }
 }
 
-struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
+// TODO: symbol info
+struct symbol* get_symbol(struct ast* ast) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
     switch(ast->unary.op) {
-        case OP_FUNC_PROTO: {
-            struct symbol* s = xmalloc(sizeof(struct symbol));
-            s->storage = S_GLOBAL;
-            s->s_id.global.label = get_name(ast);
-            return s;
-        }
-        case OP_VAR_PROTO: {
-            struct symbol* s = xmalloc(sizeof(struct symbol));
-            if(stack) {
-                s->storage = S_STACK;
-                s->s_id.stack.off = i;
-            } else {
-                s->storage = S_GLOBAL;
-                struct ast* i_list = ast->ternary.left;
-                s->s_id.global.label =
-                    strdup(i_list->list.list[i_list->list.sz - 1]->ident.value);
-            }
-            return s;
-        }
+        case OP_FUNC_PROTO:
+        case OP_VAR_PROTO:
         case OP_ARG: {
             struct symbol* s = xmalloc(sizeof(struct symbol));
-            s->storage = S_ARG;
-            s->s_id.arg.idx = i;
             return s;
         }
         default: return NULL;
@@ -55,7 +37,7 @@ struct symbol* get_symbol(struct ast* ast, bool stack, size_t i) {
 }
 
 /* Called on entering a new scope */
-struct scope* get_symbols(struct ast* ast, struct scope* parent) {
+struct scope* fill_scope(struct ast* ast, struct scope* parent) {
     if(ast == NULL || ast->type < AST_UNARY) return NULL;
     switch(ast->unary.op) {
         case OP_PROGRAM: {
@@ -63,7 +45,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
             s->parent = parent;
             s->symbols = dict_new(ast->list.sz);
             for(size_t i = 0; i < ast->list.sz; i++) {
-                struct symbol* sym = get_symbol(ast->list.list[i], false, i);
+                struct symbol* sym = get_symbol(ast->list.list[i]);
                 if(sym) {
                     char* k = get_name(ast->list.list[i]);
                     s->symbols->k->data[i] = k;
@@ -79,7 +61,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
             struct ast* args = ast->ternary.center;
             s->symbols = dict_new(args->list.sz);
             for(size_t i = 0; i < args->list.sz; i++) {
-                struct symbol* sym = get_symbol(args->list.list[i], true, i);
+                struct symbol* sym = get_symbol(args->list.list[i]);
                 if(sym) {
                     char* k = get_name(args->list.list[i]);
                     s->symbols->k->data[i] = k;
@@ -96,7 +78,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
             s->parent = parent;
             s->symbols = dict_new(0);
             for(size_t i = 0; i < ast->list.sz; i++) {
-                struct symbol* sym = get_symbol(ast->list.list[i], true, i);
+                struct symbol* sym = get_symbol(ast->list.list[i]);
                 if(sym) {
                     struct dict* d = dict_new(1);
                     char* k = get_name(ast->list.list[i]);
@@ -116,7 +98,7 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
         
         case OP_FOR: {
             struct ast* decl = ast->binary.left->ternary.left;
-            struct symbol* sym = get_symbol(decl, true, 0);
+            struct symbol* sym = get_symbol(decl);
             if(sym) {
                 struct scope* s = xmalloc(sizeof(struct scope));
                 s->parent = parent;
@@ -131,6 +113,75 @@ struct scope* get_symbols(struct ast* ast, struct scope* parent) {
 
         default: return NULL;
     }
+}
+
+struct dict* /* struct ast*, struct scope* */ _make_scope_tab(struct ast* ast, struct scope* parent) {
+    if(ast == NULL || ast->type < AST_UNARY) return NULL;
+    struct scope* s = fill_scope(ast, parent);
+    struct dict* d;
+    if(s) {
+        d = dict_new(1);
+        d->k->data[0] = ast;
+        d->len[0] = sizeof(struct ast);
+        d->v->data[0] = s;
+    } else d = dict_new(0);
+    struct scope* new_parent = (s == NULL) ? parent : s;
+    switch(ast->type) {
+        case AST_UNARY: {
+            struct dict* next = _make_scope_tab(ast->unary.next, new_parent);
+            if(next) d = dict_append(d, next);
+            break;
+        }
+        case AST_BINARY: {
+            struct dict* left = _make_scope_tab(ast->binary.left, new_parent);
+            if(left) d = dict_append(d, left);
+            struct dict* right = _make_scope_tab(ast->binary.right, new_parent);
+            if(right) d = dict_append(d, right);
+            break;
+        }
+        case AST_TERNARY: {
+            struct dict* left = _make_scope_tab(ast->ternary.left, new_parent);
+            if(left) d = dict_append(d, left);
+            struct dict* center = _make_scope_tab(ast->ternary.center, new_parent);
+            if(center) d = dict_append(d, center);
+            struct dict* right = _make_scope_tab(ast->ternary.right, new_parent);
+            if(right) d = dict_append(d, right);
+            break;
+        }
+        case AST_LIST: {
+            for(size_t i = 0; i < ast->list.sz; i++) {
+                struct dict* elem = _make_scope_tab(ast->list.list[i], new_parent);
+                if(elem) d = dict_append(d, elem);
+            }
+            break;
+        }
+        default: break;
+    }
+    return d;
+}
+
+struct dict* /* struct ast*, struct scope* */ make_scope_tab(struct ast* ast) {
+    return _make_scope_tab(ast, NULL);
+}
+
+void free_symbol(struct symbol* sym) {
+    free(sym);
+}
+
+void free_scope(struct scope* s) {
+    for(size_t i = 0; i < s->symbols->sz; i++) {
+        free(s->symbols->k->data[i]);
+        free_symbol(s->symbols->v->data[i]);
+    }
+    dict_shallow_free(s->symbols);
+    free(s);
+}
+
+void free_scope_tab(struct dict* /* struct ast*, struct scope* */ tab) {
+    for(size_t i = 0; i < tab->sz; i++) {
+        free_scope(tab->v->data[i]);
+    }
+    dict_shallow_free(tab);
 }
 
 struct symbol* lookup_symbol(struct scope* s, char* name) {

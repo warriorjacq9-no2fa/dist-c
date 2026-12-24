@@ -3,6 +3,6 @@
 
 #include "common/ast.h"
 
-void test_get_symbols(struct ast* ast);
+void test_symbols(struct ast* ast);
 
 #endif

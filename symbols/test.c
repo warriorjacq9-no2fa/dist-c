@@ -4,53 +4,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-void _test_get_symbols(struct ast* ast, struct scope* parent) {
-    if(ast == NULL || ast->type < AST_UNARY) return;
-    struct scope* s = get_symbols(ast, parent);
-    if(s == NULL) s = parent;
+void print_scope(struct scope* s) {
     struct scope* current = s;
-    printf("Symbol tree at ast\n");
-    ast_print_n(ast, 2);
-    printf("is\n");
     while(current != NULL) {
-        printf("%p\n", current);
         for(size_t i = 0; i < current->symbols->sz; i++) {
+            char* name = current->symbols->k->data[i];
             struct symbol* sym = current->symbols->v->data[i];
-            printf("%s: %d\n", (char*)current->symbols->k->data[i], sym->storage);
+            printf("\t%s: %p\n", name, sym);
         }
+        if(current->parent != NULL) printf("\t\t↓\t\n");
         current = current->parent;
-    }
-    printf("\n");
-    switch(ast->type) {
-        case AST_UNARY:
-            _test_get_symbols(ast->unary.next, s);
-            break;
-        case AST_BINARY:
-            _test_get_symbols(ast->binary.left, s);
-            _test_get_symbols(ast->binary.right, s);
-            break;
-        case AST_TERNARY:
-            _test_get_symbols(ast->ternary.left, s);
-            _test_get_symbols(ast->ternary.center, s);
-            _test_get_symbols(ast->ternary.right, s);
-            break;
-        case AST_LIST:
-            for(size_t i = 0; i < ast->list.sz; i++)
-                _test_get_symbols(ast->list.list[i], s);
-            break;
-        default: break;
-    }
-
-    if(s != parent) {
-        for(size_t i = 0; i < s->symbols->sz; i++) {
-            struct symbol* sym = s->symbols->v->data[i];
-            if(sym->storage == S_GLOBAL) free(sym->s_id.global.label);
-        }
-        dict_free(s->symbols);
-        free(s);
     }
 }
 
-void test_get_symbols(struct ast* ast) {
-    _test_get_symbols(ast, NULL);
+void test_symbols(struct ast* ast) {
+    struct dict* tab = make_scope_tab(ast);
+    for(size_t i = 0; i < tab->sz; i++) {
+        struct ast* ast = tab->k->data[i];
+        struct scope* s = tab->v->data[i];
+        printf("Symbols at ast:\n");
+        ast_print_n(ast, 2);
+        printf("Are:\n");
+        print_scope(s);
+    }
+    free_scope_tab(tab);
 }

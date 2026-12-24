@@ -12,19 +12,13 @@ struct scope {
 
 struct symbol {
     struct type* type;
-    enum storage {
-        S_GLOBAL,
-        S_STACK,
-        S_ARG
-    } storage;
-    union storage_id {
-        struct global { char* label; } global;
-        struct stack { size_t off; } stack;
-        struct arg { size_t idx; } arg;
-    } s_id;
 };
 
-struct scope* get_symbols(struct ast* ast, struct scope* parent);
+struct scope* fill_scope(struct ast* ast, struct scope* parent);
+struct dict* /* struct ast*, struct scope* */ make_scope_tab(struct ast* ast);
+void free_symbol(struct symbol* sym);
+void free_scope(struct scope* s);
+void free_scope_tab(struct dict* /* struct ast*, struct scope* */ tab);
 struct symbol* lookup_symbol(struct scope* s, char* name);
 
 #endif
