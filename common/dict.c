@@ -40,11 +40,13 @@ struct dict* dict_append(struct dict* dest, struct dict* src) {
     dest->k = xrealloc(dest->k, sz);
     dest->v = xrealloc(dest->v, sz);
 
-    memcpy(&dest->k->data[dest->sz], src->k->data, src->sz * sizeof(void*));
-    memcpy(&dest->v->data[dest->sz], src->v->data, src->sz * sizeof(void*));
-    memcpy(&dest->len[dest->sz], src->len, src->sz * sizeof(size_t));
+    if(src->sz > 0) {
+        memcpy(&dest->k->data[dest->sz], src->k->data, src->sz * sizeof(void*));
+        memcpy(&dest->v->data[dest->sz], src->v->data, src->sz * sizeof(void*));
+        memcpy(&dest->len[dest->sz], src->len, src->sz * sizeof(size_t));
 
-    dest->sz += src->sz;
+        dest->sz += src->sz;
+    }
 
     free(src->k);
     free(src->v);
